@@ -6,7 +6,8 @@ dist/
 build/
 .cache/
 .huggingface/
-models/
+/models/
+/ai/models/
 backend/uploads/
 uploads/
 *.log

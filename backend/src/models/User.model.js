@@ -1,0 +1,117 @@
+import mongoose from "mongoose";
+import { ROLES } from "../constants/roles.js";
+
+const userSchema = new mongoose.Schema(
+  {
+    name: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    email: {
+      type: String,
+      required: true,
+      unique: true,
+      lowercase: true,
+      trim: true,
+    },
+    phone: {
+      type: String,
+      required: true,
+      unique: true,
+      trim: true,
+    },
+    passwordHash: {
+      type: String,
+      required: true,
+      select: false,
+    },
+    role: {
+      type: String,
+      enum: Object.values(ROLES),
+      required: true,
+    },
+    isActive: {
+      type: Boolean,
+      default: true,
+    },
+    isEmailVerified: {
+      type: Boolean,
+      default: true,
+    },
+    avatarUrl: {
+      type: String,
+      default: null,
+      trim: true,
+    },
+    twoFactorEnabled: {
+      type: Boolean,
+      default: false,
+    },
+    twoFactorSecret: {
+      type: String,
+      default: null,
+      select: false,
+    },
+    twoFactorBackupCodes: {
+      type: [
+        {
+          codeHash: { type: String, required: true },
+          used: { type: Boolean, default: false },
+          _id: false,
+        },
+      ],
+      default: [],
+      select: false,
+    },
+    refreshTokenHash: {
+      type: String,
+      default: null,
+      select: false,
+    },
+    savedInfluencers: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "InfluencerProfile",
+      },
+    ],
+    moderationStrikes: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    isChatSuspended: {
+      type: Boolean,
+      default: false,
+    },
+    strikeCount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    chatTimeoutUntil: {
+      type: Date,
+      default: null,
+    },
+    isBanned: {
+      type: Boolean,
+      default: false,
+    },
+    bannedAt: {
+      type: Date,
+      default: null,
+    },
+    banReason: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+  },
+  {
+    timestamps: true,
+  }
+);
+
+const User = mongoose.model("User", userSchema, "users");
+
+export default User;
