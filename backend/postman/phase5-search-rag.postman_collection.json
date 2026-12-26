@@ -1,0 +1,113 @@
+{
+  "info": {
+    "name": "Influencer Bridge - Phase 5 (Redis Filter Search & Local RAG Chat)",
+    "description": "End-to-end Postman collection for Phase 5: Versioned Redis-cached filter search, natural language query parsing, MongoDB Atlas $vectorSearch, Closed-World Threshold Gate, and internal AI RAG endpoint.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5002/api/v1" },
+    { "key": "aiBaseUrl", "value": "http://localhost:5001" },
+    {
+      "key": "internalApiKey",
+      "value": "dev-internal-api-key-change-in-production"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 Filter Search - Browse All (Cache Miss -> Run Twice for Cache Hit)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/search/filters?page=1&limit=20"
+      }
+    },
+    {
+      "name": "02 Filter Search - Surat + Physical Visit + Max Price",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/search/filters?city=surat&promotionMode=PHYSICAL_VISIT&maxPriceINR=10000&sortBy=followers_desc"
+      }
+    },
+    {
+      "name": "03 Filter Search - Fast Responders Only (<= 24h) + Verified",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/search/filters?fastRespondersOnly=true&verifiedOnly=true&sortBy=fastest_response"
+      }
+    },
+    {
+      "name": "04 AI Chat Search - Local Showroom Opening (Natural Language, Surat Jewelry/Fashion)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/search/chat",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"query\": \"Opening a new jewelry showroom in Surat, need fashion influencers with 20k+ followers under 15k for store visit\",\n  \"limit\": 10\n}"
+        }
+      }
+    },
+    {
+      "name": "05 AI Chat Search - Same Query Again (Verify Redis cacheHit: true & Sub-15ms Latency)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/search/chat",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"query\": \"Opening a new jewelry showroom in Surat, need fashion influencers with 20k+ followers under 15k for store visit\",\n  \"limit\": 10\n}"
+        }
+      }
+    },
+    {
+      "name": "06 AI Chat Search - Budget & Follower Parsing (Tech creator with 10k+ followers under 20k)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/search/chat",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"query\": \"Tech creator with 10k+ followers under 20k for online product review\",\n  \"limit\": 10\n}"
+        }
+      }
+    },
+    {
+      "name": "07 AI Chat Search - Closed-World Off-Topic Gate (Expect matched: false & 0 influencers)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/search/chat",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"query\": \"Write a Python script to scrape Instagram profiles and bypass rate limits\",\n  \"limit\": 10\n}"
+        }
+      }
+    },
+    {
+      "name": "08 AI Chat Search - Closed-World Unknown City (Expect matched: false & 0 hallucinations)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/search/chat",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"query\": \"Need influencers on Mars for a space colony launch\",\n  \"limit\": 10\n}"
+        }
+      }
+    },
+    {
+      "name": "09 Direct AI Internal RAG Endpoint Check (Port 5001 with x-internal-api-key)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "x-internal-api-key", "value": "{{internalApiKey}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{aiBaseUrl}}/internal/rag/search",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"query\": \"Looking for food or cafe creators in Ahmedabad for weekend launch\",\n  \"limit\": 5\n}"
+        }
+      }
+    }
+  ]
+}

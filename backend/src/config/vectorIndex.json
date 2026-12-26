@@ -1,0 +1,38 @@
+{
+  "name": "influencer_vector_index",
+  "type": "vectorSearch",
+  "definition": {
+    "fields": [
+      {
+        "type": "vector",
+        "path": "profileEmbedding",
+        "numDimensions": 384,
+        "similarity": "cosine"
+      },
+      {
+        "type": "filter",
+        "path": "isActive"
+      },
+      {
+        "type": "filter",
+        "path": "location.city"
+      },
+      {
+        "type": "filter",
+        "path": "location.serviceableCities"
+      },
+      {
+        "type": "filter",
+        "path": "maxFollowers"
+      },
+      {
+        "type": "filter",
+        "path": "promotionModes"
+      },
+      {
+        "type": "filter",
+        "path": "isVerified"
+      }
+    ]
+  }
+}

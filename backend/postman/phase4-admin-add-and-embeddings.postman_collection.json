@@ -1,0 +1,115 @@
+{
+  "info": {
+    "name": "Influencer Bridge - Phase 4 (Admin Direct Add & Local ONNX Embeddings)",
+    "description": "End-to-end Postman collection for Phase 4: Admin payment-free influencer onboarding, bulk re-indexing, AI service health, queue stats, and live 384-dim ONNX vector preview.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5002/api/v1" },
+    { "key": "aiBaseUrl", "value": "http://localhost:5001" },
+    { "key": "adminToken", "value": "" },
+    {
+      "key": "internalApiKey",
+      "value": "dev-internal-api-key-change-in-production"
+    },
+    { "key": "createdInfluencerId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "01 Admin Login",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json?.data?.accessToken) pm.collectionVariables.set('adminToken', json.data.accessToken);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"admin@influencerbridge.local\",\n  \"password\": \"Admin@12345\"\n}"
+        }
+      }
+    },
+    {
+      "name": "02 Admin Direct Add Influencer (NO Payment Required)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json?.data?.profile?._id) pm.collectionVariables.set('createdInfluencerId', json.data.profile._id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/admin/influencers",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"kavya.jewels@example.com\",\n  \"phone\": \"+919825099881\",\n  \"displayName\": \"Kavya Bridal & Jewelry\",\n  \"bio\": \"Surat-based bridal jewelry, ethnic wear, and showroom launch creator specializing in festive reels.\",\n  \"niches\": [\"jewelry\", \"fashion\", \"bridal\"],\n  \"platforms\": [\n    {\n      \"name\": \"instagram\",\n      \"handle\": \"@kavyabridal.surat\",\n      \"followers\": 78000,\n      \"profileUrl\": \"https://instagram.com/kavyabridal.surat\"\n    }\n  ],\n  \"location\": {\n    \"city\": \"surat\",\n    \"state\": \"gujarat\",\n    \"serviceableCities\": [\"surat\", \"navsari\", \"vadodara\"]\n  },\n  \"promotionModes\": [\"PHYSICAL_VISIT\", \"ONLINE\"],\n  \"startingPriceINR\": 4500,\n  \"contact\": {\n    \"whatsappNumber\": \"+919825099881\",\n    \"businessEmail\": \"kavya.collabs@example.com\"\n  },\n  \"isVerified\": true,\n  \"isActive\": true\n}"
+        }
+      }
+    },
+    {
+      "name": "03 Public Fetch Added Influencer (Verify Live & profileEmbedding Hidden)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/influencers/{{createdInfluencerId}}"
+      }
+    },
+    {
+      "name": "04 Admin Trigger Bulk Re-Index for All Existing PENDING Profiles",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+        "url": "{{baseUrl}}/admin/embeddings/reindex"
+      }
+    },
+    {
+      "name": "05 AI Service Health Check (Port 5001)",
+      "request": {
+        "method": "GET",
+        "url": "{{aiBaseUrl}}/health"
+      }
+    },
+    {
+      "name": "06 AI Service Embedding & Queue Stats (Verify READY count increased)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "x-internal-api-key", "value": "{{internalApiKey}}" }],
+        "url": "{{aiBaseUrl}}/internal/embeddings/stats"
+      }
+    },
+    {
+      "name": "07 AI Service Live ONNX Vector Preview (Verify 384 dims & Latency)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "x-internal-api-key", "value": "{{internalApiKey}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{aiBaseUrl}}/internal/embeddings/preview",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"Looking for a bridal jewelry influencer in Surat for a showroom visit\"\n}"
+        }
+      }
+    }
+  ]
+}

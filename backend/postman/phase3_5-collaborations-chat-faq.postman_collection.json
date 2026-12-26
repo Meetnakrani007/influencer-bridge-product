@@ -1,0 +1,357 @@
+{
+  "info": {
+    "name": "Influencer Bridge - Phase 3.5 (Collaborations, Chat, Moderation & FAQs)",
+    "description": "End-to-end Postman collection for Phase 3.5: FAQs, bookmarks, collaboration requests, response badges, 1-on-1 moderated chat, 24h anti-spam cooldown, notifications, and admin DB purge.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5002/api/v1" },
+    { "key": "userToken", "value": "" },
+    { "key": "influencerToken", "value": "" },
+    { "key": "adminToken", "value": "" },
+    { "key": "influencerId", "value": "" },
+    { "key": "requestId", "value": "" },
+    { "key": "conversationId", "value": "" },
+    { "key": "messageId", "value": "" },
+    { "key": "notificationId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "01 Public Get FAQs",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/faqs"
+      }
+    },
+    {
+      "name": "02 User Login",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json?.data?.accessToken) pm.collectionVariables.set('userToken', json.data.accessToken);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"owner@cafemocha.in\",\n  \"password\": \"Password123!\"\n}"
+        }
+      }
+    },
+    {
+      "name": "03 Influencer Login",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json?.data?.accessToken) pm.collectionVariables.set('influencerToken', json.data.accessToken);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"riya.creator@example.com\",\n  \"password\": \"Password123!\"\n}"
+        }
+      }
+    },
+    {
+      "name": "04 Admin Login",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json?.data?.accessToken) pm.collectionVariables.set('adminToken', json.data.accessToken);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"admin@influencerbridge.local\",\n  \"password\": \"Admin@12345\"\n}"
+        }
+      }
+    },
+    {
+      "name": "04b Get Influencer ID (Auto-sets influencerId)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "const items = json?.data?.items || [];",
+              "const riya = items.find(i => i.displayName === 'Riya Food Trails') || items[0];",
+              "if (riya?._id) pm.collectionVariables.set('influencerId', riya._id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/influencers"
+      }
+    },
+    {
+      "name": "05 User Bookmark/Save Influencer",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "url": "{{baseUrl}}/collaborations/saved/{{influencerId}}"
+      }
+    },
+    {
+      "name": "06 User List Saved Influencers",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "url": "{{baseUrl}}/collaborations/saved"
+      }
+    },
+    {
+      "name": "07 User Send Collaboration Request (Apply)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json?.data?.request?._id) pm.collectionVariables.set('requestId', json.data.request._id);",
+              "if (json?.data?.conversationId) pm.collectionVariables.set('conversationId', json.data.conversationId);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{userToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/collaborations/requests",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"influencerId\": \"{{influencerId}}\",\n  \"title\": \"Diwali Showroom Store Visit Reel\",\n  \"campaignBrief\": \"Looking for 1 Instagram Reel + 3 stories for our flagship store launch next Friday.\",\n  \"promotionMode\": \"PHYSICAL_VISIT\",\n  \"budgetINR\": 5000\n}"
+        }
+      }
+    },
+    {
+      "name": "08 User Try Chatting Before Unlock (Expect 403 when AFTER_ACCEPT)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{userToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/chat/conversations/{{conversationId}}/messages",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"content\": \"Hi, checking if you saw our request?\"\n}"
+        }
+      }
+    },
+    {
+      "name": "09 Influencer Check Notifications (Unread Count >= 1)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "const first = json?.data?.items?.[0];",
+              "if (first?._id) pm.collectionVariables.set('notificationId', first._id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{influencerToken}}" }],
+        "url": "{{baseUrl}}/notifications?unreadOnly=true"
+      }
+    },
+    {
+      "name": "09a Influencer Opens Request Details (Auto-flips status to VIEWED)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{influencerToken}}" }],
+        "url": "{{baseUrl}}/collaborations/requests/{{requestId}}"
+      }
+    },
+    {
+      "name": "09b User Updates Private Status (QUOTE_RECEIVED / BOOKED - Hidden from Influencer)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{userToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/collaborations/requests/{{requestId}}/private-status",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"userPrivateStatus\": \"QUOTE_RECEIVED\",\n  \"userPrivateNote\": \"Creator quoted 4500 INR for 1 Reel + 2 Stories.\"\n}"
+        }
+      }
+    },
+    {
+      "name": "09c Influencer Checks Incoming Requests (Verify userPrivateStatus is NOT returned)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "const item = json?.data?.items?.[0];",
+              "pm.test('userPrivateStatus is hidden from influencer', function () {",
+              "  pm.expect(item.userPrivateStatus).to.be.undefined;",
+              "  pm.expect(item.userPrivateNote).to.be.undefined;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{influencerToken}}" }],
+        "url": "{{baseUrl}}/collaborations/requests/incoming"
+      }
+    },
+    {
+      "name": "10 Influencer Accept Request (Unlocks Chat + Updates Response Badge)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{influencerToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/collaborations/requests/{{requestId}}/status",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"ACCEPTED\",\n  \"note\": \"Interested! Let's discuss deliverables.\"\n}"
+        }
+      }
+    },
+    {
+      "name": "11 User Send Clean Business Message (Expect 201)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json?.data?.message?._id) pm.collectionVariables.set('messageId', json.data.message._id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{userToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/chat/conversations/{{conversationId}}/messages",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"content\": \"Great! Can we schedule the shoot for Friday at 4 PM?\"\n}"
+        }
+      }
+    },
+    {
+      "name": "12 User Try Spamming Second Message Before 24h (Expect 429 Cooldown)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{userToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/chat/conversations/{{conversationId}}/messages",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"content\": \"Please reply ASAP!!\"\n}"
+        }
+      }
+    },
+    {
+      "name": "13 User Send Abusive/Harmful Message (Expect 400 Blocked Pre-Save)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{userToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/chat/conversations/{{conversationId}}/messages",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"content\": \"You are a f***ing idiot, reply now or I will blackmail you\"\n}"
+        }
+      }
+    },
+    {
+      "name": "14 Influencer Reply in Chat (Resets Cooldown)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{influencerToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/chat/conversations/{{conversationId}}/messages",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"content\": \"Friday at 4 PM works well. Please share the store address.\"\n}"
+        }
+      }
+    },
+    {
+      "name": "15 Influencer Report a Message",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{influencerToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/chat/messages/{{messageId}}/report",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"Unprofessional conduct / policy violation\"\n}"
+        }
+      }
+    },
+    {
+      "name": "16 Admin Purge Reported Message from DB (Expect 200)",
+      "request": {
+        "method": "DELETE",
+        "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+        "url": "{{baseUrl}}/admin/moderation/messages/{{messageId}}"
+      }
+    }
+  ]
+}

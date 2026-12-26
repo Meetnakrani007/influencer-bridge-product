@@ -1,0 +1,185 @@
+{
+  "info": {
+    "name": "Influencer Bridge - Phase 3 (Profiles, Outreach & Admin)",
+    "description": "End-to-end Postman collection for Phase 3: Admin seed login, CSV bulk import, public browse-all directory, optional outreach logging, verification, and influencer self-service.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5002/api/v1" },
+    { "key": "adminToken", "value": "" },
+    { "key": "influencerToken", "value": "" },
+    { "key": "sampleInfluencerId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "01 Admin Login",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json?.data?.accessToken) {",
+              "  pm.collectionVariables.set('adminToken', json.data.accessToken);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"admin@influencerbridge.local\",\n  \"password\": \"Admin@12345\"\n}"
+        }
+      }
+    },
+    {
+      "name": "02 Admin Bulk Import CSV",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+        ],
+        "url": "{{baseUrl}}/admin/influencers/bulk-import",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "file",
+              "type": "file",
+              "src": "sample-influencers.csv"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "03 Public Browse ALL Influencers (No Login, No Filters)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "const first = json?.data?.items?.[0];",
+              "if (first?._id) {",
+              "  pm.collectionVariables.set('sampleInfluencerId', first._id);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/influencers"
+      }
+    },
+    {
+      "name": "04 Public Browse Filtered by City (Surat)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/influencers?city=surat&sortBy=followers_desc"
+      }
+    },
+    {
+      "name": "05 Public Get Single Influencer Profile",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/influencers/{{sampleInfluencerId}}"
+      }
+    },
+    {
+      "name": "06 Public Optional Outreach Log (WhatsApp Click)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/outreach/log",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"influencerId\": \"{{sampleInfluencerId}}\",\n  \"channel\": \"WHATSAPP\",\n  \"searchQuery\": \"jewelry influencer in surat\",\n  \"message\": \"Hi, looking for a store visit reel next weekend.\"\n}"
+        }
+      }
+    },
+    {
+      "name": "07 Admin Verify Influencer",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/admin/influencers/{{sampleInfluencerId}}/status",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"isVerified\": true,\n  \"isActive\": true\n}"
+        }
+      }
+    },
+    {
+      "name": "08 Admin Platform Stats",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+        ],
+        "url": "{{baseUrl}}/admin/stats"
+      }
+    },
+    {
+      "name": "09 Influencer Login",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json?.data?.accessToken) {",
+              "  pm.collectionVariables.set('influencerToken', json.data.accessToken);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"riya.creator@example.com\",\n  \"password\": \"Password123!\"\n}"
+        }
+      }
+    },
+    {
+      "name": "10 Influencer Update Own Profile (PUT /influencers/me)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{influencerToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/influencers/me",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"startingPriceINR\": 4200,\n  \"bio\": \"Updated bio: Surat bridal and jewelry creator available for store launches.\"\n}"
+        }
+      }
+    },
+    {
+      "name": "11 Influencer View My Outreach Leads",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{influencerToken}}" }
+        ],
+        "url": "{{baseUrl}}/influencers/me/leads"
+      }
+    }
+  ]
+}

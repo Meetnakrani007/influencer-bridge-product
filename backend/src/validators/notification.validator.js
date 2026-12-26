@@ -1,0 +1,20 @@
+import { z } from "zod";
+
+const booleanQueryParam = z
+  .enum(["true", "false"])
+  .optional()
+  .transform((val) => (val === undefined ? undefined : val === "true"));
+
+export const listNotificationsQuerySchema = z.object({
+  query: z.object({
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(50).default(20),
+    unreadOnly: booleanQueryParam,
+  }),
+});
+
+export const notificationIdParamSchema = z.object({
+  params: z.object({
+    id: z.string().trim().regex(/^[0-9a-fA-F]{24}$/, "Invalid notification id"),
+  }),
+});

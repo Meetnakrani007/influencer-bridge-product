@@ -1,0 +1,48 @@
+{
+  "name": "influencer-portal-backend",
+  "version": "1.0.0",
+  "description": "Backend API for Influencer-Business Matchmaking Platform",
+  "type": "module",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "dev": "nodemon src/server.js",
+    "start": "node src/server.js",
+    "verify:phase1": "node src/utils/verifyPhase1.js",
+    "verify:phase2": "node src/utils/verifyPhase2.js",
+    "verify:phase3": "node src/utils/verifyPhase3.js",
+    "verify:phase3_5": "node src/utils/verifyPhase3_5.js",
+    "verify:phase4": "node src/utils/verifyPhase4.js",
+    "verify:phase5": "node src/utils/verifyPhase5.js",
+    "seed:admin": "node src/utils/seedAdmin.js",
+    "seed:faqs": "node src/utils/seedFaqs.js",
+    "seed:prod": "node src/utils/seedProd.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "bullmq": "^6.9.1",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "csv-parse": "^7.0.3",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.1.0",
+    "ioredis": "^6.2.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.13.6",
+    "morgan": "^1.10.0",
+    "multer": "^2.5.0",
+    "nodemailer": "^11.3.1",
+    "otplib": "^13.6.0",
+    "qrcode": "^1.5.4",
+    "razorpay": "^2.9.9",
+    "socket.io": "^4.8.4",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.9"
+  }
+}

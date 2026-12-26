@@ -1,0 +1,385 @@
+{
+  "info": {
+    "_postman_id": "a7b8c9d0-1234-4567-89ab-phase2authpay01",
+    "name": "Influencer Portal - Phase 2 (Auth & ₹999 Pay-First)",
+    "description": "End-to-end Postman test suite for Business Registration, JWT Auth, and Strict ₹999 Pay-First Influencer Onboarding with Razorpay.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5002/api/v1"
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "refreshToken",
+      "value": ""
+    },
+    {
+      "key": "razorpayOrderId",
+      "value": ""
+    },
+    {
+      "key": "razorpayKeySecret",
+      "value": ""
+    },
+    {
+      "key": "razorpayWebhookSecret",
+      "value": ""
+    },
+    {
+      "key": "razorpaySignature",
+      "value": ""
+    },
+    {
+      "key": "webhookSignature",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "01 Business Register",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 201', function () {",
+              "  pm.response.to.have.status(201);",
+              "});",
+              "const json = pm.response.json();",
+              "if (json?.data?.accessToken) {",
+              "  pm.collectionVariables.set('accessToken', json.data.accessToken);",
+              "}",
+              "if (json?.data?.refreshToken) {",
+              "  pm.collectionVariables.set('refreshToken', json.data.refreshToken);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Cafe Mocha Surat\",\n  \"email\": \"owner@cafemocha.in\",\n  \"phone\": \"+919876543210\",\n  \"password\": \"Password123!\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/business/register",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "business", "register"]
+        }
+      }
+    },
+    {
+      "name": "02 Get Current User (/auth/me)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/auth/me",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "me"]
+        }
+      }
+    },
+    {
+      "name": "03 Refresh Access Token",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "const json = pm.response.json();",
+              "if (json?.data?.accessToken) {",
+              "  pm.collectionVariables.set('accessToken', json.data.accessToken);",
+              "}",
+              "if (json?.data?.refreshToken) {",
+              "  pm.collectionVariables.set('refreshToken', json.data.refreshToken);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/refresh",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "refresh"]
+        }
+      }
+    },
+    {
+      "name": "04 Business Logout",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/auth/logout",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "logout"]
+        }
+      }
+    },
+    {
+      "name": "05 Influencer Initiate Payment (₹999)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 201', function () {",
+              "  pm.response.to.have.status(201);",
+              "});",
+              "const json = pm.response.json();",
+              "if (json?.data?.orderId) {",
+              "  pm.collectionVariables.set('razorpayOrderId', json.data.orderId);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Riya Patel\",\n  \"email\": \"riya.creator@example.com\",\n  \"phone\": \"+919988776655\",\n  \"password\": \"Password123!\",\n  \"profile\": {\n    \"displayName\": \"Riya Food Trails\",\n    \"bio\": \"Food and lifestyle creator covering cafes and street food in Surat and Ahmedabad.\",\n    \"niches\": [\"food\", \"lifestyle\"],\n    \"platforms\": [\n      {\n        \"name\": \"instagram\",\n        \"handle\": \"@riyafoods\",\n        \"followers\": 65000,\n        \"profileUrl\": \"https://instagram.com/riyafoods\"\n      }\n    ],\n    \"location\": {\n      \"city\": \"surat\",\n      \"state\": \"gujarat\",\n      \"serviceableCities\": [\"surat\", \"ahmedabad\"]\n    },\n    \"promotionModes\": [\"PHYSICAL_VISIT\", \"ONLINE\"],\n    \"startingPriceINR\": 5000,\n    \"contact\": {\n      \"whatsappNumber\": \"+919988776655\",\n      \"businessEmail\": \"collab@riyafoods.in\"\n    }\n  }\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/influencer/initiate-payment",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "influencer", "initiate-payment"]
+        }
+      }
+    },
+    {
+      "name": "06 Influencer Complete Registration - FAKE Signature (Expect 400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 400 for fake signature', function () {",
+              "  pm.response.to.have.status(400);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"razorpayOrderId\": \"{{razorpayOrderId}}\",\n  \"razorpayPaymentId\": \"pay_test_fake_001\",\n  \"razorpaySignature\": \"0000000000000000000000000000000000000000000000000000000000000000\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/influencer/complete-registration",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "influencer", "complete-registration"]
+        }
+      }
+    },
+    {
+      "name": "07 Influencer Complete Registration - VALID Signature (Expect 201)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const orderId = pm.collectionVariables.get('razorpayOrderId');",
+              "const secret = pm.collectionVariables.get('razorpayKeySecret');",
+              "const paymentId = 'pay_test_manual_001';",
+              "const sig = CryptoJS.HmacSHA256(orderId + '|' + paymentId, secret).toString(CryptoJS.enc.Hex);",
+              "pm.collectionVariables.set('razorpaySignature', sig);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 201', function () {",
+              "  pm.response.to.have.status(201);",
+              "});",
+              "const json = pm.response.json();",
+              "if (json?.data?.accessToken) {",
+              "  pm.collectionVariables.set('accessToken', json.data.accessToken);",
+              "}",
+              "if (json?.data?.refreshToken) {",
+              "  pm.collectionVariables.set('refreshToken', json.data.refreshToken);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"razorpayOrderId\": \"{{razorpayOrderId}}\",\n  \"razorpayPaymentId\": \"pay_test_manual_001\",\n  \"razorpaySignature\": \"{{razorpaySignature}}\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/influencer/complete-registration",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "influencer", "complete-registration"]
+        }
+      }
+    },
+    {
+      "name": "08 Influencer Login After Payment",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "const json = pm.response.json();",
+              "if (json?.data?.accessToken) {",
+              "  pm.collectionVariables.set('accessToken', json.data.accessToken);",
+              "}",
+              "if (json?.data?.refreshToken) {",
+              "  pm.collectionVariables.set('refreshToken', json.data.refreshToken);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"riya.creator@example.com\",\n  \"password\": \"Password123!\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/login",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "login"]
+        }
+      }
+    },
+    {
+      "name": "09 Simulate Razorpay Webhook - Idempotency Check (Expect 200, No Duplicate)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const secret = pm.collectionVariables.get('razorpayWebhookSecret');",
+              "const rawBody = pm.variables.replaceIn(pm.request.body.raw);",
+              "const sig = CryptoJS.HmacSHA256(rawBody, secret).toString(CryptoJS.enc.Hex);",
+              "pm.collectionVariables.set('webhookSignature', sig);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "const json = pm.response.json();",
+              "pm.test('Webhook was deduplicated', function () {",
+              "  pm.expect(json.data.deduplicated).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-razorpay-signature",
+            "value": "{{webhookSignature}}"
+          },
+          {
+            "key": "x-razorpay-event-id",
+            "value": "evt_postman_idempotency_001"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"event\": \"order.paid\",\n  \"payload\": {\n    \"payment\": {\n      \"entity\": {\n        \"id\": \"pay_test_manual_001\",\n        \"order_id\": \"{{razorpayOrderId}}\",\n        \"status\": \"captured\"\n      }\n    }\n  }\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/payments/webhook",
+          "host": ["{{baseUrl}}"],
+          "path": ["payments", "webhook"]
+        }
+      }
+    }
+  ]
+}
