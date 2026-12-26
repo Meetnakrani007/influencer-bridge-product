@@ -57,7 +57,25 @@ const envSchema = z.object({
   ADMIN_PASSWORD: z.string().min(6).default("Admin@12345"),
   CHAT_FOLLOWUP_COOLDOWN_HOURS: z.coerce.number().positive().default(24),
 
-  // SMTP / Nodemailer configuration
+  // HTTPS Email Provider (recommended for Render/cloud where SMTP ports 25/465/587 are blocked)
+  EMAIL_PROVIDER: z.preprocess((v) => {
+    const clean = String(stripQuotesAndWhitespace(v) ?? "").toLowerCase();
+    return clean === "" ? undefined : clean;
+  }, z.enum(["auto", "resend", "brevo", "smtp", "none"]).default("auto")),
+  RESEND_API_KEY: z.preprocess(
+    (v) => (typeof v === "string" ? stripQuotesAndWhitespace(v) : ""),
+    z.string().optional().default("")
+  ),
+  BREVO_API_KEY: z.preprocess(
+    (v) => (typeof v === "string" ? stripQuotesAndWhitespace(v) : ""),
+    z.string().optional().default("")
+  ),
+  MAIL_FROM: z.preprocess(
+    (v) => (typeof v === "string" ? stripQuotesAndWhitespace(v) : ""),
+    z.string().optional().default("")
+  ),
+
+  // Legacy SMTP / Nodemailer configuration (local dev opt-in only)
   SMTP_HOST: z.preprocess((v) => {
     const clean = stripQuotesAndWhitespace(v);
     return typeof clean === "string" && clean === "" ? undefined : clean;
@@ -83,11 +101,6 @@ const envSchema = z.object({
     z.string().optional().default("")
   ),
 
-  // Legacy Brevo key kept optional so existing .env files stay valid
-  BREVO_API_KEY: z.preprocess(
-    (v) => (typeof v === "string" ? stripQuotesAndWhitespace(v) : ""),
-    z.string().optional().default("")
-  ),
   EMAIL_FROM: z.preprocess((v) => {
     const clean = stripQuotesAndWhitespace(v);
     return typeof clean === "string" && clean === "" ? undefined : clean;
@@ -109,12 +122,15 @@ if (!parsed.success) {
   process.exit(1);
 }
 
+const resolvedEmailFrom =
+  parsed.data.EMAIL_FROM ||
+  (z.string().email().safeParse(parsed.data.SMTP_USER).success
+    ? parsed.data.SMTP_USER
+    : "no-reply@influencerbridge.in");
+
 export const env = {
   ...parsed.data,
   SMTP_SECURE: parsed.data.SMTP_SECURE || parsed.data.SMTP_PORT === 465,
-  EMAIL_FROM:
-    parsed.data.EMAIL_FROM ||
-    (z.string().email().safeParse(parsed.data.SMTP_USER).success
-      ? parsed.data.SMTP_USER
-      : "no-reply@influencerbridge.in"),
+  EMAIL_FROM: resolvedEmailFrom,
+  MAIL_FROM: parsed.data.MAIL_FROM || resolvedEmailFrom,
 };

@@ -97,7 +97,7 @@ async function consumeBackupCodeIfValid(user, rawCode) {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Registration OTP (Brevo)                                                   */
+/* Registration OTP (HTTPS: Resend / Brevo)                                   */
 /* -------------------------------------------------------------------------- */
 
 export async function sendRegisterOtp(email) {
@@ -111,6 +111,8 @@ export async function sendRegisterOtp(email) {
     );
   }
 
+  const otpKey = `otp:reg:${cleanEmail}`;
+  const triesKey = `otp:reg:tries:${cleanEmail}`;
   const cooldownKey = `otp:reg:cooldown:${cleanEmail}`;
   if (await storeGet(cooldownKey)) {
     throw new AppError(
@@ -121,11 +123,16 @@ export async function sendRegisterOtp(email) {
   }
 
   const otp = generateNumericOtp();
-  await storeSet(`otp:reg:${cleanEmail}`, sha256(otp), OTP_TTL_SECONDS);
-  await storeDel(`otp:reg:tries:${cleanEmail}`);
+  await storeSet(otpKey, sha256(otp), OTP_TTL_SECONDS);
+  await storeDel(triesKey);
   await storeSet(cooldownKey, "1", OTP_COOLDOWN_SECONDS);
 
-  await sendVerificationOtpEmail(cleanEmail, otp);
+  try {
+    await sendVerificationOtpEmail(cleanEmail, otp);
+  } catch (err) {
+    await storeDel(otpKey, triesKey, cooldownKey);
+    throw err;
+  }
 
   return {
     sent: true,
@@ -501,7 +508,7 @@ export async function regenerateBackupCodes(userId, code) {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Lost-Phone 2FA Recovery via Brevo Email OTP                                */
+/* Lost-Phone 2FA Recovery via Email OTP (HTTPS: Resend / Brevo)              */
 /* -------------------------------------------------------------------------- */
 
 export async function send2FARecoveryOtp(twoFactorToken) {
@@ -520,6 +527,8 @@ export async function send2FARecoveryOtp(twoFactorToken) {
     throw new AppError(HTTP_STATUS.BAD_REQUEST, "2FA recovery not available.");
   }
 
+  const otpKey = `otp:2fa_rec:${user._id}`;
+  const triesKey = `otp:2fa_rec:tries:${user._id}`;
   const cooldownKey = `otp:2fa_rec:cooldown:${user._id}`;
   if (await storeGet(cooldownKey)) {
     throw new AppError(
@@ -530,11 +539,16 @@ export async function send2FARecoveryOtp(twoFactorToken) {
   }
 
   const otp = generateNumericOtp();
-  await storeSet(`otp:2fa_rec:${user._id}`, sha256(otp), OTP_TTL_SECONDS);
-  await storeDel(`otp:2fa_rec:tries:${user._id}`);
+  await storeSet(otpKey, sha256(otp), OTP_TTL_SECONDS);
+  await storeDel(triesKey);
   await storeSet(cooldownKey, "1", OTP_COOLDOWN_SECONDS);
 
-  await sendTwoFactorRecoveryOtpEmail(user.email, otp);
+  try {
+    await sendTwoFactorRecoveryOtpEmail(user.email, otp);
+  } catch (err) {
+    await storeDel(otpKey, triesKey, cooldownKey);
+    throw err;
+  }
 
   return {
     sent: true,
