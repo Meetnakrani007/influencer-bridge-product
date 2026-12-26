@@ -11,6 +11,7 @@ import BotChatPage from "@/pages/public/BotChatPage";
 import CreatorProfilePage from "@/pages/public/CreatorProfilePage";
 import FaqPage from "@/pages/public/FaqPage";
 import LoginPage from "@/pages/public/LoginPage";
+import JoinPage from "@/pages/public/JoinPage";
 import RegisterUserPage from "@/pages/public/RegisterUserPage";
 import ForgotPasswordPage from "@/pages/public/ForgotPasswordPage";
 import NotFoundPage from "@/pages/public/NotFoundPage";
@@ -69,6 +70,7 @@ export default function App() {
         {/* Minimal Centered Auth Shell */}
         <Route element={<AuthLayout />}>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/join" element={<JoinPage />} />
           <Route path="/register" element={<RegisterUserPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route

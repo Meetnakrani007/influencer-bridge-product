@@ -18,6 +18,7 @@ import { getApiErrorMessage } from "@/utils/formatters";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import AuthModeToggle from "@/components/auth/AuthModeToggle";
 import { FadeUp } from "@/components/common/MotionPrimitives";
 
 export default function LoginPage() {
@@ -139,27 +140,20 @@ export default function LoginPage() {
 
   return (
     <FadeUp>
-      <div className="space-y-6 rounded-2xl border border-border bg-card p-6 shadow-2xl shadow-black/20 sm:p-8">
+      <div className="space-y-6 rounded-2xl border border-slate-200 bg-white p-7 shadow-sm sm:p-8 dark:border-white/10 dark:bg-[#111524] dark:shadow-2xl dark:shadow-black/40">
         {stage === "credentials" && (
           <>
-            <div className="grid grid-cols-2 rounded-xl border border-border bg-inset p-1">
-              <span className="rounded-lg bg-card py-2 text-center text-xs font-semibold text-foreground shadow-sm">
-                Sign In
-              </span>
-              <Link
-                to="/register"
-                state={location.state}
-                className="rounded-lg py-2 text-center text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-              >
-                Create Account
-              </Link>
-            </div>
+            <AuthModeToggle
+              active="login"
+              registerTo="/join"
+              linkState={location.state}
+            />
 
-            <div className="space-y-1 text-center">
-              <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">
+            <div className="space-y-1.5 text-center">
+              <h1 className="font-heading text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
                 Sign in to your account
               </h1>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-sm text-slate-500 dark:text-slate-400">
                 Enter your email and password to continue.
               </p>
             </div>
@@ -173,11 +167,14 @@ export default function LoginPage() {
 
             <form onSubmit={handleSubmitCredentials} className="space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="login-email" className="text-xs font-medium text-text-secondary">
+                <Label
+                  htmlFor="login-email"
+                  className="text-xs font-medium text-slate-700 dark:text-slate-300"
+                >
                   Email Address
                 </Label>
                 <div className="relative">
-                  <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                   <Input
                     id="login-email"
                     type="email"
@@ -185,7 +182,7 @@ export default function LoginPage() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className="h-11 rounded-xl pl-10"
+                    className="h-11 rounded-xl border-slate-200 bg-slate-50 pl-10 text-slate-900 placeholder:text-slate-400 dark:border-white/10 dark:bg-[#1D2437] dark:text-white dark:placeholder:text-slate-400"
                     required
                   />
                 </div>
@@ -193,18 +190,21 @@ export default function LoginPage() {
 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <Label htmlFor="login-password" className="text-xs font-medium text-text-secondary">
+                  <Label
+                    htmlFor="login-password"
+                    className="text-xs font-medium text-slate-700 dark:text-slate-300"
+                  >
                     Password
                   </Label>
                   <Link
                     to="/forgot-password"
-                    className="text-[11px] font-medium text-primary hover:underline"
+                    className="text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400"
                   >
                     Forgot password?
                   </Link>
                 </div>
                 <div className="relative">
-                  <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                   <Input
                     id="login-password"
                     type={showPassword ? "text" : "password"}
@@ -212,14 +212,14 @@ export default function LoginPage() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Enter your password"
-                    className="h-11 rounded-xl pl-10 pr-10"
+                    className="h-11 rounded-xl border-slate-200 bg-slate-50 pl-10 pr-10 text-slate-900 placeholder:text-slate-400 dark:border-white/10 dark:bg-[#1D2437] dark:text-white dark:placeholder:text-slate-400"
                     required
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
                     aria-label={showPassword ? "Hide password" : "Show password"}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-white"
                   >
                     {showPassword ? (
                       <EyeOff className="h-4 w-4" />
@@ -230,30 +230,28 @@ export default function LoginPage() {
                 </div>
               </div>
 
-              <Button
+              <button
                 type="submit"
-                variant="primary"
-                size="lg"
-                className="w-full"
                 disabled={submitting}
+                className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-500 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 transition-[transform,filter] duration-150 hover:-translate-y-0.5 hover:from-indigo-400 hover:to-violet-400 disabled:pointer-events-none disabled:opacity-60"
               >
                 {submitting ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    Signing in...
+                    <span>Signing in...</span>
                   </>
                 ) : (
-                  "Sign In"
+                  <span>Sign In</span>
                 )}
-              </Button>
+              </button>
             </form>
 
-            <p className="border-t border-border pt-4 text-center text-xs text-muted-foreground">
+            <p className="border-t border-slate-200 pt-4 text-center text-xs text-slate-500 dark:border-white/10 dark:text-slate-400">
               Don&apos;t have an account?{" "}
               <Link
-                to="/register"
+                to="/join"
                 state={location.state}
-                className="font-semibold text-primary hover:underline"
+                className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
               >
                 Create Account
               </Link>

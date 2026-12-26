@@ -9,8 +9,8 @@ import {
   Plus,
   Send,
   ShieldAlert,
-  Sparkles,
 } from "lucide-react";
+import BrandLogo from "@/components/BrandLogo";
 import { searchService } from "@/services/search.service";
 import { LANGUAGE_LABELS } from "@/constants/enums";
 import {
@@ -236,8 +236,8 @@ export default function AiChatPage() {
           {messages.length === 0 ? (
             <div className="flex min-h-[55vh] flex-col items-center justify-center text-center space-y-8 py-8">
               <div className="space-y-4">
-                <div className="mx-auto flex size-16 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white ai-glow">
-                  <Sparkles className="h-8 w-8" />
+                <div className="mx-auto flex justify-center">
+                  <BrandLogo size="xl" iconClassName="size-16 ai-glow" />
                 </div>
                 <div className="space-y-1.5">
                   <h2 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
@@ -329,9 +329,7 @@ export default function AiChatPage() {
 
               {loading && (
                 <div className="flex items-start gap-3">
-                  <div className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-violet-500/15 text-violet-400">
-                    <Sparkles className="h-4 w-4" />
-                  </div>
+                  <BrandLogo size="sm" />
                   <div className="rounded-2xl border border-border bg-card px-4 py-2.5">
                     <TypingIndicator />
                   </div>

@@ -331,13 +331,24 @@ export default function InfluencerRegisterPage() {
   }
 
   return (
-    <div className="space-y-6 rounded-2xl border border-border bg-card p-6 shadow-2xl shadow-black/20 sm:p-8">
+    <div className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8 dark:border-white/10 dark:bg-[#111524] dark:shadow-2xl dark:shadow-black/40">
       <div className="space-y-2 text-center">
-        <Badge variant="success">One-time ₹999 Verified Listing</Badge>
-        <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+        <div>
+          <Link
+            to="/join"
+            className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>Change plan</span>
+          </Link>
+        </div>
+        <div>
+          <Badge variant="success">One-time ₹999 Verified Listing</Badge>
+        </div>
+        <h1 className="font-heading text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
           Join as a Verified Creator
         </h1>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs text-slate-500 dark:text-slate-400">
           Unpaid profiles are never published — activate once with Razorpay and
           keep 100% of every brand deal.
         </p>

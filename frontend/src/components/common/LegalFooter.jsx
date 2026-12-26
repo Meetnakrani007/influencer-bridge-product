@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import BrandLogo from "@/components/BrandLogo";
 
 const LEGAL_LINKS = [
   { to: "/terms", label: "Terms" },
@@ -12,7 +13,10 @@ export default function LegalFooter() {
   return (
     <footer className="mt-12 border-t border-border/80 pt-6 pb-4">
       <div className="flex flex-wrap items-center justify-between gap-4 text-xs text-muted-foreground">
-        <p>© {new Date().getFullYear()} InfluencerBridge. All rights reserved.</p>
+        <div className="flex items-center gap-2.5">
+          <BrandLogo size="xs" />
+          <p>© {new Date().getFullYear()} InfluencerBridge. All rights reserved.</p>
+        </div>
         <nav className="flex flex-wrap items-center gap-x-5 gap-y-2">
           {LEGAL_LINKS.map((item) => (
             <Link

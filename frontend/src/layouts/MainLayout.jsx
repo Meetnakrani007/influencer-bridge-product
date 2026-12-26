@@ -20,10 +20,10 @@ import {
   PinOff,
   Settings,
   ShieldAlert,
-  Sparkles,
   UserCog,
   Users,
 } from "lucide-react";
+import BrandLogo from "@/components/BrandLogo";
 import { useAuth } from "@/context/AuthContext";
 import { useSocket } from "@/context/SocketContext";
 import { ROLE_LABELS, ROLES } from "@/constants/enums";
@@ -179,16 +179,9 @@ function SidebarContent({
         <Link
           to="/"
           onClick={onNavigate}
-          className="flex min-w-0 items-center gap-2.5"
+          className="flex min-w-0 items-center"
         >
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-md shadow-indigo-500/25">
-            <Sparkles className="h-4 w-4" />
-          </span>
-          {expanded && (
-            <span className="truncate whitespace-nowrap font-heading text-base font-bold tracking-tight text-foreground">
-              Influencer<span className="text-primary">Bridge</span>
-            </span>
-          )}
+          <BrandLogo size="md" showWordmark={expanded} />
         </Link>
 
         {showPinButton && expanded && (
