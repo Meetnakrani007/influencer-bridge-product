@@ -1,13 +1,9 @@
-import nodemailer from "nodemailer";
 import { env } from "../config/env.js";
 import { HTTP_STATUS } from "../constants/httpStatus.js";
 import { AppError } from "../utils/AppError.js";
 
-const HTTPS_TIMEOUT_MS = 10000;
-const RESEND_ENDPOINT = "https://api.resend.com/emails";
 const BREVO_ENDPOINT = "https://api.brevo.com/v3/smtp/email";
-
-let transporterSingleton = null;
+const HTTPS_TIMEOUT_MS = 10000;
 
 function isPlaceholderValue(value) {
   const clean = String(value ?? "").trim().toLowerCase();
@@ -22,35 +18,12 @@ function isPlaceholderValue(value) {
   );
 }
 
-function isResendConfigured() {
-  return !isPlaceholderValue(env.RESEND_API_KEY);
-}
-
-function isBrevoConfigured() {
-  return !isPlaceholderValue(env.BREVO_API_KEY);
-}
-
-function isSmtpConfigured() {
-  return !isPlaceholderValue(env.SMTP_USER) && !isPlaceholderValue(env.SMTP_PASS);
-}
-
-function resolveActiveProvider() {
-  const explicit = String(env.EMAIL_PROVIDER || "auto").toLowerCase();
-
-  if (explicit === "none") return "none";
-  if (explicit === "resend") return isResendConfigured() ? "resend" : "unconfigured_resend";
-  if (explicit === "brevo") return isBrevoConfigured() ? "brevo" : "unconfigured_brevo";
-  if (explicit === "smtp") return isSmtpConfigured() ? "smtp" : "unconfigured_smtp";
-
-  // "auto": strictly prefer HTTPS providers (port 443) over SMTP
-  if (isResendConfigured()) return "resend";
-  if (isBrevoConfigured()) return "brevo";
-  if (isSmtpConfigured()) return "smtp";
-  return "none";
+function getEffectiveFrom() {
+  return String(env.BREVO_FROM || env.EMAIL_FROM || "").trim();
 }
 
 function parseFromIdentity() {
-  const raw = String(env.MAIL_FROM || env.EMAIL_FROM || "").trim();
+  const raw = getEffectiveFrom();
   const angleMatch = raw.match(/^(.*?)<\s*([^<>]+)\s*>$/);
   if (angleMatch) {
     const parsedName = angleMatch[1].trim().replace(/^["']|["']$/g, "");
@@ -62,16 +35,20 @@ function parseFromIdentity() {
   }
   return {
     name: env.EMAIL_FROM_NAME || "InfluencerBridge",
-    email: raw || "no-reply@influencerbridge.in",
+    email: raw,
   };
 }
 
-function redactSecrets(message) {
-  let out = String(message || "Unknown email error");
-  for (const secret of [env.RESEND_API_KEY, env.BREVO_API_KEY, env.SMTP_PASS]) {
-    if (secret) out = out.replaceAll(secret, "[REDACTED]");
-  }
-  return out;
+function isBrevoConfigured() {
+  const sender = parseFromIdentity();
+  return !isPlaceholderValue(env.BREVO_API_KEY) && !isPlaceholderValue(sender.email);
+}
+
+function redactKey(message) {
+  const out = String(message || "Unknown Brevo error");
+  return env.BREVO_API_KEY
+    ? out.replaceAll(env.BREVO_API_KEY, "[REDACTED]")
+    : out;
 }
 
 function stripHtmlTags(html) {
@@ -123,101 +100,44 @@ function logDevEmailFallback({ to, subject, devMeta, reason }) {
   console.log("==========================================\n");
 }
 
-async function fetchJsonWithTimeout(url, options) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), HTTPS_TIMEOUT_MS);
-  try {
-    const response = await fetch(url, {
-      ...options,
-      signal: controller.signal,
-    });
-    const rawBody = await response.text();
-    let json = null;
-    try {
-      json = rawBody ? JSON.parse(rawBody) : null;
-    } catch {
-      json = null;
-    }
-    return { response, rawBody, json };
-  } finally {
-    clearTimeout(timer);
-  }
+export function getEmailProviderStatus() {
+  const configured = isBrevoConfigured();
+  return {
+    provider: configured ? "brevo" : "none",
+    configured,
+  };
 }
 
-async function sendViaResend({ to, subject, text, html, devMeta }) {
-  const { name, email } = parseFromIdentity();
-  const from = name ? `${name} <${email}>` : email;
+export async function sendEmail({
+  to,
+  subject,
+  htmlContent,
+  html,
+  text,
+  devMeta,
+}) {
+  const finalHtml = html ?? htmlContent ?? "";
+  const finalText = text ?? stripHtmlTags(finalHtml);
 
-  try {
-    const { response, rawBody, json } = await fetchJsonWithTimeout(
-      RESEND_ENDPOINT,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${env.RESEND_API_KEY}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          from,
-          to: [to],
-          subject,
-          text,
-          html,
-        }),
-      }
-    );
+  if (!isBrevoConfigured()) {
+    const missing = [];
+    if (isPlaceholderValue(env.BREVO_API_KEY)) missing.push("BREVO_API_KEY");
+    if (isPlaceholderValue(parseFromIdentity().email)) missing.push("BREVO_FROM");
+    const reason = `Missing ${missing.join(" and ")}`;
 
-    if (!response.ok) {
-      const apiMessage = redactSecrets(
-        json?.message || json?.name || rawBody || `HTTP ${response.status}`
-      );
-      console.error("[EMAIL] Resend HTTPS API error:", {
-        status: response.status,
-        message: apiMessage,
-      });
-      logDevEmailFallback({
-        to,
-        subject,
-        devMeta,
-        reason: `Resend HTTP ${response.status}`,
-      });
+    if (env.NODE_ENV === "production") {
+      console.error(`[EMAIL] Brevo not configured (${reason}).`);
       throw new AppError(
         HTTP_STATUS.BAD_GATEWAY,
-        "Unable to send verification email via Resend. Check RESEND_API_KEY and MAIL_FROM.",
-        { code: "EMAIL_DELIVERY_FAILED" }
+        "Email service is not configured. Please contact support.",
+        { code: "EMAIL_NOT_CONFIGURED" }
       );
     }
 
-    return {
-      delivered: true,
-      fallback: false,
-      provider: "resend",
-      messageId: json?.id || null,
-    };
-  } catch (err) {
-    if (err instanceof AppError) throw err;
-    const isTimeout = err?.name === "AbortError";
-    console.error("[EMAIL] Resend request failed:", {
-      timeout: isTimeout,
-      message: redactSecrets(err?.message),
-    });
-    logDevEmailFallback({
-      to,
-      subject,
-      devMeta,
-      reason: isTimeout ? "Resend timeout" : "Resend network error",
-    });
-    throw new AppError(
-      HTTP_STATUS.BAD_GATEWAY,
-      isTimeout
-        ? "Email service timed out. Please try again."
-        : "Could not reach Resend email service. Please try again later.",
-      { code: "EMAIL_CONNECTION_FAILED" }
-    );
+    logDevEmailFallback({ to, subject, devMeta, reason });
+    return { delivered: false, fallback: true, provider: "none" };
   }
-}
 
-async function sendViaBrevo({ to, subject, text, html, devMeta }) {
   if (env.BREVO_API_KEY.startsWith("xsmtpsib-")) {
     console.error(
       "[EMAIL] BREVO_API_KEY starts with xsmtpsib- (SMTP key). Brevo HTTPS API requires a v3 API key (xkeysib-...)."
@@ -235,47 +155,82 @@ async function sendViaBrevo({ to, subject, text, html, devMeta }) {
     );
   }
 
-  const { name, email } = parseFromIdentity();
+  const sender = parseFromIdentity();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), HTTPS_TIMEOUT_MS);
 
   try {
-    const { response, rawBody, json } = await fetchJsonWithTimeout(
-      BREVO_ENDPOINT,
-      {
-        method: "POST",
-        headers: {
-          "api-key": env.BREVO_API_KEY,
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({
-          sender: { name, email },
-          to: [{ email: to }],
-          subject,
-          textContent: text,
-          htmlContent: html,
-        }),
-      }
-    );
+    const response = await fetch(BREVO_ENDPOINT, {
+      method: "POST",
+      headers: {
+        "api-key": env.BREVO_API_KEY,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        sender,
+        to: [{ email: to }],
+        subject,
+        htmlContent: finalHtml,
+        textContent: finalText,
+      }),
+      signal: controller.signal,
+    });
+
+    const rawBody = await response.text();
+    let json = null;
+    try {
+      json = rawBody ? JSON.parse(rawBody) : null;
+    } catch {
+      json = null;
+    }
 
     if (!response.ok) {
-      const apiCode = json?.code || `HTTP_${response.status}`;
-      const apiMessage = redactSecrets(
+      const code = json?.code || `HTTP_${response.status}`;
+      const message = redactKey(
         json?.message || rawBody || `HTTP ${response.status}`
       );
-      console.error("[EMAIL] Brevo HTTPS API error:", {
+
+      console.error("[EMAIL] Brevo API error:", {
         status: response.status,
-        code: apiCode,
-        message: apiMessage,
+        code,
+        message,
       });
+
       logDevEmailFallback({
         to,
         subject,
         devMeta,
         reason: `Brevo HTTP ${response.status}`,
       });
+
+      if (/unrecognis|unrecogniz|ip address/i.test(message)) {
+        throw new AppError(
+          HTTP_STATUS.BAD_GATEWAY,
+          "Brevo blocked this server's IP address. Disable IP restriction under Brevo Security -> Authorized IPs.",
+          { code: "EMAIL_IP_BLOCKED" }
+        );
+      }
+
+      if (/sender.*not valid|sender.*unverified/i.test(message)) {
+        throw new AppError(
+          HTTP_STATUS.BAD_GATEWAY,
+          "BREVO_FROM sender is not verified in Brevo. Verify your email under Senders & IP.",
+          { code: "EMAIL_SENDER_UNVERIFIED" }
+        );
+      }
+
+      if (response.status === 401) {
+        throw new AppError(
+          HTTP_STATUS.BAD_GATEWAY,
+          "Brevo API key is invalid or unauthorized. Check BREVO_API_KEY (xkeysib-...).",
+          { code: "EMAIL_AUTH_FAILED" }
+        );
+      }
+
       throw new AppError(
         HTTP_STATUS.BAD_GATEWAY,
-        "Unable to send verification email via Brevo. Check BREVO_API_KEY and verified MAIL_FROM sender.",
+        "Unable to send verification email via Brevo. Check BREVO_API_KEY and BREVO_FROM.",
         { code: "EMAIL_DELIVERY_FAILED" }
       );
     }
@@ -289,158 +244,29 @@ async function sendViaBrevo({ to, subject, text, html, devMeta }) {
   } catch (err) {
     if (err instanceof AppError) throw err;
     const isTimeout = err?.name === "AbortError";
+
     console.error("[EMAIL] Brevo request failed:", {
       timeout: isTimeout,
-      message: redactSecrets(err?.message),
+      message: redactKey(err?.message),
     });
+
     logDevEmailFallback({
       to,
       subject,
       devMeta,
       reason: isTimeout ? "Brevo timeout" : "Brevo network error",
     });
+
     throw new AppError(
       HTTP_STATUS.BAD_GATEWAY,
       isTimeout
-        ? "Email service timed out. Please try again."
+        ? "Brevo email request timed out. Please try again."
         : "Could not reach Brevo email service. Please try again later.",
       { code: "EMAIL_CONNECTION_FAILED" }
     );
+  } finally {
+    clearTimeout(timer);
   }
-}
-
-function getSmtpTransporter() {
-  if (!transporterSingleton) {
-    transporterSingleton = nodemailer.createTransport({
-      host: env.SMTP_HOST,
-      port: env.SMTP_PORT,
-      secure: env.SMTP_SECURE,
-      auth: {
-        user: env.SMTP_USER,
-        pass: env.SMTP_PASS,
-      },
-      connectionTimeout: 10000,
-      greetingTimeout: 10000,
-      socketTimeout: 15000,
-    });
-  }
-  return transporterSingleton;
-}
-
-async function sendViaSmtp({ to, subject, text, html, devMeta }) {
-  const { name, email } = parseFromIdentity();
-  const from = `"${name}" <${email || env.SMTP_USER}>`;
-
-  try {
-    const transporter = getSmtpTransporter();
-    const info = await transporter.sendMail({
-      from,
-      to,
-      subject,
-      text,
-      html,
-    });
-    return {
-      delivered: true,
-      fallback: false,
-      provider: "smtp",
-      messageId: info?.messageId || null,
-    };
-  } catch (err) {
-    const code = String(err?.code || "").toUpperCase();
-    const responseCode = Number(err?.responseCode || 0);
-    console.error("[EMAIL] SMTP sendMail failed:", {
-      host: env.SMTP_HOST,
-      port: env.SMTP_PORT,
-      code: code || "UNKNOWN",
-      responseCode: responseCode || null,
-      message: redactSecrets(err?.message),
-    });
-    logDevEmailFallback({
-      to,
-      subject,
-      devMeta,
-      reason: `SMTP error (${code || responseCode || "FAILED"})`,
-    });
-
-    if (code === "EAUTH" || responseCode === 535) {
-      throw new AppError(
-        HTTP_STATUS.BAD_GATEWAY,
-        "Email authentication failed. Check SMTP credentials or switch to EMAIL_PROVIDER=resend / brevo.",
-        { code: "EMAIL_AUTH_FAILED" }
-      );
-    }
-
-    if (
-      ["ECONNECTION", "ETIMEDOUT", "ESOCKET", "ECONNREFUSED", "ENOTFOUND"].includes(
-        code
-      )
-    ) {
-      throw new AppError(
-        HTTP_STATUS.BAD_GATEWAY,
-        "Could not reach SMTP server (cloud hosts like Render Free block ports 25/465/587). Use EMAIL_PROVIDER=resend or brevo over HTTPS.",
-        { code: "EMAIL_CONNECTION_FAILED" }
-      );
-    }
-
-    throw new AppError(
-      HTTP_STATUS.BAD_GATEWAY,
-      "Unable to send email right now. Please try again later.",
-      { code: "EMAIL_DELIVERY_FAILED" }
-    );
-  }
-}
-
-export function getEmailProviderStatus() {
-  const provider = resolveActiveProvider();
-  return {
-    provider,
-    configured: ["resend", "brevo", "smtp"].includes(provider),
-  };
-}
-
-export async function sendEmail({
-  to,
-  subject,
-  htmlContent,
-  html,
-  text,
-  devMeta,
-}) {
-  const finalHtml = html ?? htmlContent ?? "";
-  const finalText = text ?? stripHtmlTags(finalHtml);
-  const provider = resolveActiveProvider();
-
-  if (provider === "resend") {
-    return sendViaResend({ to, subject, text: finalText, html: finalHtml, devMeta });
-  }
-  if (provider === "brevo") {
-    return sendViaBrevo({ to, subject, text: finalText, html: finalHtml, devMeta });
-  }
-  if (provider === "smtp") {
-    return sendViaSmtp({ to, subject, text: finalText, html: finalHtml, devMeta });
-  }
-
-  const reason =
-    provider === "unconfigured_resend"
-      ? "EMAIL_PROVIDER=resend but RESEND_API_KEY is missing/placeholder"
-      : provider === "unconfigured_brevo"
-      ? "EMAIL_PROVIDER=brevo but BREVO_API_KEY is missing/placeholder"
-      : provider === "unconfigured_smtp"
-      ? "EMAIL_PROVIDER=smtp but SMTP credentials are missing/placeholder"
-      : "No email provider configured";
-
-  if (env.NODE_ENV === "production") {
-    console.error(`[EMAIL] ${reason}`);
-    throw new AppError(
-      HTTP_STATUS.BAD_GATEWAY,
-      "Email service is not configured. Please contact support.",
-      { code: "EMAIL_NOT_CONFIGURED" }
-    );
-  }
-
-  logDevEmailFallback({ to, subject, devMeta, reason });
-  return { delivered: false, fallback: true, provider: "none" };
 }
 
 export async function sendOtpEmail({

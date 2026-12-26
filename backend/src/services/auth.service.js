@@ -97,7 +97,7 @@ async function consumeBackupCodeIfValid(user, rawCode) {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Registration OTP (HTTPS: Resend / Brevo)                                   */
+/* Registration Email OTP                                                     */
 /* -------------------------------------------------------------------------- */
 
 export async function sendRegisterOtp(email) {
@@ -508,7 +508,7 @@ export async function regenerateBackupCodes(userId, code) {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Lost-Phone 2FA Recovery via Email OTP (HTTPS: Resend / Brevo)              */
+/* Lost-Phone 2FA Recovery via Email OTP                                      */
 /* -------------------------------------------------------------------------- */
 
 export async function send2FARecoveryOtp(twoFactorToken) {

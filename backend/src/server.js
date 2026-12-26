@@ -23,15 +23,8 @@ server.listen(env.PORT, () => {
   const { provider, configured } = getEmailProviderStatus();
   if (configured) {
     console.log(`[EMAIL] Active mail provider: ${provider}`);
-    if (env.NODE_ENV === "production" && provider === "smtp") {
-      console.warn(
-        "[EMAIL] Warning: SMTP selected in production. Render Free blocks ports 25/465/587 — set EMAIL_PROVIDER=resend or brevo."
-      );
-    }
   } else {
-    console.warn(
-      `[EMAIL] Mail provider not configured (${provider}). Set EMAIL_PROVIDER=resend or brevo with MAIL_FROM.`
-    );
+    console.warn("[EMAIL] Mail provider not configured.");
   }
 });
 

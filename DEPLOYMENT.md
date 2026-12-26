@@ -8,7 +8,7 @@ Deploy all three services (`ai/`, `backend/`, `frontend/`) on free-tier infrastr
 - **Backend API (`backend/`):** Render Web Service (Node 20+, port `5002`, health `/api/v1/health`)
 - **Database:** MongoDB Atlas (with Atlas Vector Search index `influencer_vector_index`)
 - **Redis / BullMQ:** Upstash Serverless Redis (`rediss://...` TLS automatically enabled)
-- **Email OTP:** Brevo Transactional Email HTTP API v3
+- **Email OTP:** Brevo v3 HTTPS API (`POST https://api.brevo.com/v3/smtp/email`, port `443`)
 - **Payments:** Razorpay Live Mode (Signature + Webhook)
 
 ---
@@ -23,10 +23,11 @@ Deploy all three services (`ai/`, `backend/`, `frontend/`) on free-tier infrastr
 1. Create a Redis database on [Upstash](https://upstash.com/).
 2. Copy the **`rediss://...`** TLS URL (`REDIS_URL`). Both `backend/` and `ai/` auto-enable `tls: {}` when the URL begins with `rediss://`.
 
-## Step 3: Brevo Sender Verification
-1. Verify your sender email/domain under **Senders, Domains & Dedicated IPs** in Brevo.
-2. Generate an API key (`BREVO_API_KEY`) under **SMTP & API → API Keys**.
-3. Note `EMAIL_FROM` (must match your verified Brevo sender).
+## Step 3: Brevo Setup (Single-Sender Email + v3 API Key)
+1. Verify your sender email (e.g. Gmail) under **Senders, Domains & Dedicated IPs → Senders** in Brevo.
+2. Create a **v3 API key** starting with `xkeysib-` (NOT an `xsmtpsib-` SMTP key) under **SMTP & API → API Keys**.
+3. Under **Security → Authorized IPs**, disable IP restriction (or allow Render's outbound IPs) so dynamic IPs aren't blocked.
+4. Set `BREVO_API_KEY=xkeysib-...` and `BREVO_FROM=InfluencerBridge <your_verified_sender@gmail.com>`.
 
 ## Step 4: Deploy `ai/` and `backend/` on Render
 1. Push this repo to GitHub and connect it in Render via **Blueprint** (reads root `render.yaml`) — or create both services manually with `rootDir: ai` and `rootDir: backend`.

@@ -49,7 +49,7 @@ import {
 
 const router = Router();
 
-// Registration Email OTP (Brevo)
+// Registration Email OTP
 router.post(
   "/register/send-otp",
   authSensitiveLimiter,
@@ -98,7 +98,7 @@ router.post(
   verifyLogin2FAHandler
 );
 
-// Lost-Phone 2FA Recovery via Brevo OTP
+// Lost-Phone 2FA Recovery via Email OTP
 router.post(
   "/2fa/recover/send-otp",
   authSensitiveLimiter,

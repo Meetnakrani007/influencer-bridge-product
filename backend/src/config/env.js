@@ -57,25 +57,17 @@ const envSchema = z.object({
   ADMIN_PASSWORD: z.string().min(6).default("Admin@12345"),
   CHAT_FOLLOWUP_COOLDOWN_HOURS: z.coerce.number().positive().default(24),
 
-  // HTTPS Email Provider (recommended for Render/cloud where SMTP ports 25/465/587 are blocked)
-  EMAIL_PROVIDER: z.preprocess((v) => {
-    const clean = String(stripQuotesAndWhitespace(v) ?? "").toLowerCase();
-    return clean === "" ? undefined : clean;
-  }, z.enum(["auto", "resend", "brevo", "smtp", "none"]).default("auto")),
-  RESEND_API_KEY: z.preprocess(
-    (v) => (typeof v === "string" ? stripQuotesAndWhitespace(v) : ""),
-    z.string().optional().default("")
-  ),
+  // Brevo v3 HTTPS Email API (port 443 — no custom domain required; works locally and on Render Free)
   BREVO_API_KEY: z.preprocess(
     (v) => (typeof v === "string" ? stripQuotesAndWhitespace(v) : ""),
     z.string().optional().default("")
   ),
-  MAIL_FROM: z.preprocess(
+  BREVO_FROM: z.preprocess(
     (v) => (typeof v === "string" ? stripQuotesAndWhitespace(v) : ""),
     z.string().optional().default("")
   ),
 
-  // Legacy SMTP / Nodemailer configuration (local dev opt-in only)
+  // Legacy SMTP vars kept optional so existing local .env files stay valid
   SMTP_HOST: z.preprocess((v) => {
     const clean = stripQuotesAndWhitespace(v);
     return typeof clean === "string" && clean === "" ? undefined : clean;
@@ -132,5 +124,5 @@ export const env = {
   ...parsed.data,
   SMTP_SECURE: parsed.data.SMTP_SECURE || parsed.data.SMTP_PORT === 465,
   EMAIL_FROM: resolvedEmailFrom,
-  MAIL_FROM: parsed.data.MAIL_FROM || resolvedEmailFrom,
+  BREVO_FROM: parsed.data.BREVO_FROM || "",
 };
