@@ -27,7 +27,7 @@ export async function authenticate(req, _res, next) {
 
   try {
     const userState = await User.findById(decoded.userId)
-      .select("isBanned isActive")
+      .select("isBanned isActive isEmailVerified")
       .lean();
 
     if (!userState) {
@@ -53,6 +53,12 @@ export async function authenticate(req, _res, next) {
     req.user = {
       userId: decoded.userId,
       role: decoded.role,
+      isEmailVerified: Boolean(userState.isEmailVerified),
+      ...(decoded.influencerId ? { influencerId: decoded.influencerId } : {}),
+      ...(typeof decoded.isVerified === "boolean"
+        ? { isVerified: decoded.isVerified }
+        : {}),
+      ...(typeof decoded.subExp === "number" ? { subExp: decoded.subExp } : {}),
     };
     return next();
   } catch (err) {
@@ -78,6 +84,11 @@ export function optionalAuth(req, _res, next) {
     req.user = {
       userId: decoded.userId,
       role: decoded.role,
+      ...(decoded.influencerId ? { influencerId: decoded.influencerId } : {}),
+      ...(typeof decoded.isVerified === "boolean"
+        ? { isVerified: decoded.isVerified }
+        : {}),
+      ...(typeof decoded.subExp === "number" ? { subExp: decoded.subExp } : {}),
     };
   } catch {
     req.user = null;

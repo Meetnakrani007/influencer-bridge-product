@@ -3,18 +3,23 @@ import {
   changePasswordHandler,
   disable2FAHandler,
   forgotPasswordHandler,
+  googleAuthHandler,
   loginHandler,
   logoutHandler,
   meHandler,
   refreshHandler,
   regenerateBackupCodesHandler,
   registerBusinessHandler,
+  registerHandler,
+  resendVerificationHandler,
   resetPasswordHandler,
   send2FARecoveryOtpHandler,
   sendRegisterOtpHandler,
   setup2FAHandler,
   updateMeHandler,
   verify2FARecoveryOtpHandler,
+  verifyEmailGetHandler,
+  verifyEmailPostHandler,
   verifyLogin2FAHandler,
   verifyRegisterOtpHandler,
   verifySetup2FAHandler,
@@ -34,14 +39,19 @@ import {
   completeInfluencerRegistrationSchema,
   disable2FASchema,
   forgotPasswordSchema,
+  googleAuthSchema,
   initiateInfluencerRegistrationSchema,
   loginSchema,
   recover2FASendOtpSchema,
   recover2FAVerifyOtpSchema,
   registerBusinessSchema,
+  registerLinkSchema,
+  resendVerificationSchema,
   resetPasswordSchema,
   sendRegisterOtpSchema,
   updateMeSchema,
+  verifyEmailBodySchema,
+  verifyEmailQuerySchema,
   verifyLogin2FASchema,
   verifyRegisterOtpSchema,
   verifySetup2FASchema,
@@ -49,7 +59,40 @@ import {
 
 const router = Router();
 
-// Registration Email OTP
+// Standard Email-Link Registration & Verification (Single Source of Truth)
+router.post(
+  "/register",
+  authSensitiveLimiter,
+  validate(registerLinkSchema),
+  registerHandler
+);
+router.get(
+  "/verify-email",
+  validate(verifyEmailQuerySchema),
+  verifyEmailGetHandler
+);
+router.post(
+  "/verify-email",
+  authSensitiveLimiter,
+  validate(verifyEmailBodySchema),
+  verifyEmailPostHandler
+);
+router.post(
+  "/resend-verification",
+  authSensitiveLimiter,
+  validate(resendVerificationSchema),
+  resendVerificationHandler
+);
+
+// Google OAuth Login / Sign-up
+router.post(
+  "/google",
+  authSensitiveLimiter,
+  validate(googleAuthSchema),
+  googleAuthHandler
+);
+
+// Deprecated OTP routes (return 410 Gone)
 router.post(
   "/register/send-otp",
   authSensitiveLimiter,

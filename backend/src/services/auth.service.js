@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
+import { OAuth2Client } from "google-auth-library";
 import { generateSecret, generateURI, verifySync } from "otplib";
 import QRCode from "qrcode";
 import { env } from "../config/env.js";
@@ -23,13 +24,24 @@ import {
   storeIncrWithTtl,
   storeSet,
 } from "../utils/ephemeralStore.js";
-import { bumpInfluencerCacheVersion } from "./cache.service.js";
+import {
+  bumpInfluencerCacheVersion,
+  setSubStatusCache,
+} from "./cache.service.js";
+import {
+  buildSubCacheEntry,
+  getEffectiveRenewalDetails,
+} from "./subscription.service.js";
 import { assertNotBlacklisted } from "./moderation.service.js";
 import {
   sendPasswordResetOtpEmail,
   sendTwoFactorRecoveryOtpEmail,
   sendVerificationOtpEmail,
 } from "./email.service.js";
+import {
+  issueEmailVerificationLink,
+  verifyEmailToken,
+} from "./emailVerification.service.js";
 import {
   signAccessToken,
   signEmailVerificationToken,
@@ -52,17 +64,43 @@ export function sanitizeUser(user) {
   delete obj.refreshTokenHash;
   delete obj.twoFactorSecret;
   delete obj.twoFactorBackupCodes;
+  delete obj.emailVerificationTokenHash;
   return obj;
 }
 
-export async function issueAndStoreTokens(user) {
+export async function issueAndStoreTokens(user, profileOverride = null) {
   const tokenPayload = {
     userId: user._id.toString(),
     role: user.role,
   };
 
+  if (user.role === ROLES.INFLUENCER) {
+    const profile =
+      profileOverride ||
+      (await InfluencerProfile.findOne({ userId: user._id })
+        .select("_id userId isVerified subscriptionStatus subscriptionExpiresAt")
+        .lean());
+
+    if (profile) {
+      tokenPayload.influencerId = String(profile._id);
+      tokenPayload.isVerified = Boolean(profile.isVerified);
+      tokenPayload.subExp = profile.subscriptionExpiresAt
+        ? new Date(profile.subscriptionExpiresAt).getTime()
+        : 0;
+      const cacheEntry = buildSubCacheEntry(profile);
+      setSubStatusCache(profile._id, cacheEntry);
+      setSubStatusCache(user._id, cacheEntry);
+    } else {
+      tokenPayload.isVerified = false;
+      tokenPayload.subExp = 0;
+    }
+  }
+
   const accessToken = signAccessToken(tokenPayload);
-  const refreshToken = signRefreshToken(tokenPayload);
+  const refreshToken = signRefreshToken({
+    userId: user._id.toString(),
+    role: user.role,
+  });
 
   user.refreshTokenHash = await bcrypt.hash(sha256(refreshToken), 10);
   await user.save();
@@ -216,18 +254,13 @@ export async function registerBusiness({
         "Email verification expired or invalid. Please verify your email again."
       );
     }
-  } else if (env.NODE_ENV === "production") {
-    throw new AppError(
-      HTTP_STATUS.BAD_REQUEST,
-      "Email OTP verification is required to create an account."
-    );
-  } else {
-    isEmailVerified = true;
   }
 
   await assertNotBlacklisted({ email: cleanEmail, phone });
 
-  const existing = await User.findOne({ $or: [{ email: cleanEmail }, { phone }] }).lean();
+  const existing = await User.findOne({
+    $or: [{ email: cleanEmail }, ...(phone ? [{ phone }] : [])],
+  }).lean();
   if (existing) {
     throw new AppError(
       HTTP_STATUS.CONFLICT,
@@ -239,18 +272,246 @@ export async function registerBusiness({
   const user = await User.create({
     name,
     email: cleanEmail,
-    phone,
+    ...(phone ? { phone } : {}),
     passwordHash,
+    authProvider: "local",
     role: ROLES.BUSINESS,
     isEmailVerified,
+    ...(isEmailVerified ? { emailVerifiedAt: new Date() } : {}),
   });
+
+  if (!isEmailVerified) {
+    const verification = await issueEmailVerificationLink(user);
+    return {
+      requiresEmailVerification: true,
+      message:
+        "Registration successful. Please click the verification link sent to your email to activate your account.",
+      user: sanitizeUser(user),
+      ...(verification.devVerificationToken
+        ? {
+            devVerificationToken: verification.devVerificationToken,
+            devVerificationUrl: verification.devVerificationUrl,
+          }
+        : {}),
+    };
+  }
 
   const { accessToken, refreshToken } = await issueAndStoreTokens(user);
 
   return {
+    requiresEmailVerification: false,
     user: sanitizeUser(user),
     accessToken,
     refreshToken,
+  };
+}
+
+export async function registerUserWithEmailLink({
+  name,
+  email,
+  phone,
+  password,
+  role = "business",
+}) {
+  const cleanEmail = String(email || "").trim().toLowerCase();
+  const normalizedRole = String(role || "business").toLowerCase();
+  if (normalizedRole === "admin") {
+    throw new AppError(
+      HTTP_STATUS.FORBIDDEN,
+      "Admin self-registration is not allowed."
+    );
+  }
+  const targetRole =
+    normalizedRole === "influencer" ? ROLES.INFLUENCER : ROLES.BUSINESS;
+
+  await assertNotBlacklisted({ email: cleanEmail, ...(phone ? { phone } : {}) });
+
+  const existing = await User.findOne({
+    $or: [{ email: cleanEmail }, ...(phone ? [{ phone }] : [])],
+  }).lean();
+  if (existing) {
+    throw new AppError(
+      HTTP_STATUS.CONFLICT,
+      "An account with this email or phone already exists"
+    );
+  }
+
+  const passwordHash = await bcrypt.hash(password, 10);
+  const user = await User.create({
+    name,
+    email: cleanEmail,
+    ...(phone ? { phone } : {}),
+    passwordHash,
+    authProvider: "local",
+    role: targetRole,
+    isEmailVerified: false,
+  });
+
+  const verification = await issueEmailVerificationLink(user);
+
+  return {
+    requiresEmailVerification: true,
+    message:
+      "Registration successful. Please click the verification link sent to your email to activate your account.",
+    user: sanitizeUser(user),
+    ...(verification.devVerificationToken
+      ? {
+          devVerificationToken: verification.devVerificationToken,
+          devVerificationUrl: verification.devVerificationUrl,
+        }
+      : {}),
+  };
+}
+
+export async function verifyEmailAndIssueTokens(rawToken) {
+  const user = await verifyEmailToken(rawToken);
+  const tokens = await issueAndStoreTokens(user);
+
+  import("./vectorStore.service.js")
+    .then(async (m) => {
+      if (user.role === ROLES.BUSINESS) {
+        await m.syncBusinessPrivateChunks(user._id);
+      } else if (user.role === ROLES.INFLUENCER) {
+        const inf = await InfluencerProfile.findOne({ userId: user._id })
+          .select("_id")
+          .lean();
+        if (inf) await m.syncInfluencerPrivateChunks(inf._id);
+      }
+    })
+    .catch(() => {});
+
+  return {
+    verified: true,
+    user: sanitizeUser(user),
+    ...tokens,
+  };
+}
+
+export async function googleAuthLogin({
+  idToken,
+  role = "business",
+  testGoogleProfile = null,
+}) {
+  const isDevTestToken =
+    env.NODE_ENV !== "production" &&
+    env.AUTH_TEST_MODE === true &&
+    idToken === "google_test_token";
+
+  let googlePayload = null;
+  if (isDevTestToken) {
+    if (!testGoogleProfile?.email || !testGoogleProfile?.googleId) {
+      throw new AppError(
+        HTTP_STATUS.BAD_REQUEST,
+        "testGoogleProfile with googleId and email is required in AUTH_TEST_MODE."
+      );
+    }
+    googlePayload = {
+      sub: String(testGoogleProfile.googleId).trim(),
+      email: String(testGoogleProfile.email).trim().toLowerCase(),
+      name: String(testGoogleProfile.name || "Google User").trim(),
+      picture: testGoogleProfile.picture || null,
+    };
+  } else {
+    if (!env.GOOGLE_CLIENT_ID) {
+      throw new AppError(
+        HTTP_STATUS.BAD_GATEWAY,
+        "Google OAuth is not configured on this server (missing GOOGLE_CLIENT_ID).",
+        { code: "GOOGLE_NOT_CONFIGURED" }
+      );
+    }
+    try {
+      const client = new OAuth2Client(env.GOOGLE_CLIENT_ID);
+      const ticket = await client.verifyIdToken({
+        idToken,
+        audience: env.GOOGLE_CLIENT_ID,
+      });
+      const payload = ticket.getPayload();
+      if (!payload?.sub || !payload?.email) {
+        throw new Error("Missing Google subject or email");
+      }
+      googlePayload = {
+        sub: String(payload.sub),
+        email: String(payload.email).trim().toLowerCase(),
+        name: String(payload.name || payload.email.split("@")[0]).trim(),
+        picture: payload.picture || null,
+      };
+    } catch (err) {
+      throw new AppError(
+        HTTP_STATUS.UNAUTHORIZED,
+        `Invalid Google ID token: ${err.message}`,
+        { code: "INVALID_GOOGLE_TOKEN" }
+      );
+    }
+  }
+
+  await assertNotBlacklisted({ email: googlePayload.email });
+
+  const requestedRole = String(role || "business").toLowerCase();
+  if (requestedRole === "admin") {
+    throw new AppError(
+      HTTP_STATUS.FORBIDDEN,
+      "Admin self-registration via Google is not allowed."
+    );
+  }
+  const newUserRole =
+    requestedRole === "influencer" ? ROLES.INFLUENCER : ROLES.BUSINESS;
+
+  let user = await User.findOne({
+    $or: [{ googleId: googlePayload.sub }, { email: googlePayload.email }],
+  }).select("+passwordHash");
+
+  if (user) {
+    if (user.isBanned) {
+      throw new AppError(
+        HTTP_STATUS.FORBIDDEN,
+        "This account has been permanently banned for repeated policy violations.",
+        { code: "ACCOUNT_BANNED" }
+      );
+    }
+    if (!user.isActive) {
+      throw new AppError(HTTP_STATUS.FORBIDDEN, "Account is deactivated");
+    }
+
+    user.googleId = user.googleId || googlePayload.sub;
+    user.authProvider = user.passwordHash ? "hybrid" : "google";
+    if (!user.avatarUrl && googlePayload.picture) {
+      user.avatarUrl = googlePayload.picture;
+    }
+    await user.save();
+  } else {
+    user = await User.create({
+      name: googlePayload.name,
+      email: googlePayload.email,
+      authProvider: "google",
+      googleId: googlePayload.sub,
+      role: newUserRole,
+      avatarUrl: googlePayload.picture || null,
+      isActive: true,
+      isEmailVerified: false,
+    });
+  }
+
+  if (!user.isEmailVerified && env.GOOGLE_REQUIRE_EMAIL_LINK_VERIFY) {
+    const verification = await issueEmailVerificationLink(user);
+    return {
+      requiresEmailVerification: true,
+      message:
+        "Google sign-in successful. Please click the verification link sent to your email to activate your account.",
+      user: sanitizeUser(user),
+      ...(verification.devVerificationToken
+        ? {
+            devVerificationToken: verification.devVerificationToken,
+            devVerificationUrl: verification.devVerificationUrl,
+          }
+        : {}),
+    };
+  }
+
+  const tokens = await issueAndStoreTokens(user);
+  return {
+    requiresEmailVerification: false,
+    user: sanitizeUser(user),
+    ...tokens,
   };
 }
 
@@ -272,9 +533,24 @@ export async function loginUser({ email, password }) {
     throw new AppError(HTTP_STATUS.FORBIDDEN, "Account is deactivated");
   }
 
+  if (!user.passwordHash) {
+    throw new AppError(
+      HTTP_STATUS.UNAUTHORIZED,
+      "This account uses Google Sign-In. Please continue with Google."
+    );
+  }
+
   const isMatch = await bcrypt.compare(password, user.passwordHash);
   if (!isMatch) {
     throw new AppError(HTTP_STATUS.UNAUTHORIZED, "Invalid email or password");
+  }
+
+  if (user.isEmailVerified === false) {
+    throw new AppError(
+      HTTP_STATUS.FORBIDDEN,
+      "Please click the verification link sent to your email address to verify your account.",
+      { code: "EMAIL_NOT_VERIFIED" }
+    );
   }
 
   if (user.twoFactorEnabled) {
@@ -787,13 +1063,37 @@ export async function getCurrentUser(userId) {
   }
 
   let profile = null;
+  let subscriptionFields = {};
   if (user.role === ROLES.INFLUENCER) {
-    profile = await InfluencerProfile.findOne({ userId: user._id });
+    profile = await InfluencerProfile.findOne({ userId: user._id })
+      .select("-profileEmbedding")
+      .lean();
+    if (profile) {
+      const now = Date.now();
+      const expMs = profile.subscriptionExpiresAt
+        ? new Date(profile.subscriptionExpiresAt).getTime()
+        : 0;
+      const isOverdue =
+        profile.subscriptionStatus === "active" && expMs > 0 && expMs <= now;
+      const effectiveStatus = isOverdue ? "expired" : profile.subscriptionStatus;
+      const pricing = await getEffectiveRenewalDetails(profile);
+
+      subscriptionFields = {
+        subscriptionStatus: effectiveStatus || "pending_payment",
+        isVerified:
+          effectiveStatus === "active" ? Boolean(profile.isVerified) : false,
+        subscriptionExpiresAt: profile.subscriptionExpiresAt || null,
+        nextPayableAmount: pricing.amount,
+        wasCustomPrice: pricing.wasCustomPrice,
+        defaultMonthlyPrice: pricing.defaultPrice,
+      };
+    }
   }
 
   return {
     user: sanitizeUser(user),
     profile,
+    ...subscriptionFields,
   };
 }
 
@@ -847,6 +1147,19 @@ export async function updateCurrentUser(userId, { name, phone, avatarUrl }) {
         .lean();
     }
   }
+
+  import("./vectorStore.service.js")
+    .then(async (m) => {
+      if (user.role === ROLES.BUSINESS) {
+        await m.syncBusinessPrivateChunks(user._id);
+      } else if (user.role === ROLES.INFLUENCER && profile) {
+        await Promise.allSettled([
+          m.syncCreatorPublicChunk(profile._id),
+          m.syncInfluencerPrivateChunks(profile._id),
+        ]);
+      }
+    })
+    .catch(() => {});
 
   return {
     user: sanitizeUser(user),

@@ -171,3 +171,46 @@ export const changePasswordSchema = z.object({
     newPassword: passwordField,
   }),
 });
+
+export const registerLinkSchema = z.object({
+  body: z.object({
+    name: z.string().trim().min(2, "Name must be at least 2 characters"),
+    email: z.string().trim().toLowerCase().email("Invalid email address"),
+    phone: phoneField.optional(),
+    password: passwordField,
+    role: z.enum(["business", "influencer"]).optional().default("business"),
+  }),
+});
+
+export const verifyEmailQuerySchema = z.object({
+  query: z.object({
+    token: z.string().trim().min(1, "Verification token is required"),
+  }),
+});
+
+export const verifyEmailBodySchema = z.object({
+  body: z.object({
+    token: z.string().trim().min(1, "Verification token is required"),
+  }),
+});
+
+export const resendVerificationSchema = z.object({
+  body: z.object({
+    email: z.string().trim().toLowerCase().email("Invalid email address"),
+  }),
+});
+
+export const googleAuthSchema = z.object({
+  body: z.object({
+    idToken: z.string().trim().min(1, "Google idToken is required"),
+    role: z.enum(["business", "influencer"]).optional().default("business"),
+    testGoogleProfile: z
+      .object({
+        googleId: z.string().trim().min(1),
+        email: z.string().trim().toLowerCase().email(),
+        name: z.string().trim().min(1).optional(),
+        picture: z.string().trim().url().optional().nullable(),
+      })
+      .optional(),
+  }),
+});

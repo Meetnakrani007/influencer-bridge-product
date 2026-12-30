@@ -17,14 +17,29 @@ const userSchema = new mongoose.Schema(
     },
     phone: {
       type: String,
-      required: true,
       unique: true,
+      sparse: true,
       trim: true,
+      default: undefined,
     },
     passwordHash: {
       type: String,
-      required: true,
+      required: function requirePasswordHash() {
+        return this.authProvider !== "google";
+      },
       select: false,
+    },
+    authProvider: {
+      type: String,
+      enum: ["local", "google", "hybrid"],
+      default: "local",
+    },
+    googleId: {
+      type: String,
+      unique: true,
+      sparse: true,
+      trim: true,
+      default: undefined,
     },
     role: {
       type: String,
@@ -37,7 +52,20 @@ const userSchema = new mongoose.Schema(
     },
     isEmailVerified: {
       type: Boolean,
-      default: true,
+      default: false,
+    },
+    emailVerificationTokenHash: {
+      type: String,
+      default: null,
+      select: false,
+    },
+    emailVerificationExpiresAt: {
+      type: Date,
+      default: null,
+    },
+    emailVerifiedAt: {
+      type: Date,
+      default: null,
     },
     avatarUrl: {
       type: String,

@@ -65,3 +65,60 @@ export const adminReindexQuerySchema = z.object({
     force: booleanQueryParam,
   }),
 });
+
+export const adminDashboardOverviewQuerySchema = z.object({
+  query: z.object({
+    month: z
+      .string()
+      .trim()
+      .regex(/^\d{4}-\d{2}$/, "month must be YYYY-MM")
+      .optional(),
+  }),
+});
+
+export const adminDashboardCreatorsQuerySchema = z.object({
+  query: z.object({
+    month: z
+      .string()
+      .trim()
+      .regex(/^\d{4}-\d{2}$/, "month must be YYYY-MM")
+      .optional(),
+    status: z.enum(["active", "expired", "pending_payment"]).optional(),
+    flaggedOnly: booleanQueryParam,
+    priceReviewOnly: booleanQueryParam,
+    search: z.string().trim().max(120).optional(),
+    sortBy: z
+      .enum([
+        "successScore",
+        "effectiveDeals",
+        "reviewsCount",
+        "approachesCount",
+        "avgRating",
+      ])
+      .default("successScore"),
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(20),
+  }),
+});
+
+export const adminInfluencerLogParamSchema = z.object({
+  params: z.object({
+    influencerId: z
+      .string()
+      .trim()
+      .regex(/^[0-9a-fA-F]{24}$/, "Invalid influencerId"),
+  }),
+});
+
+export const adminLogsRecomputeSchema = z.object({
+  body: z
+    .object({
+      month: z
+        .string()
+        .trim()
+        .regex(/^\d{4}-\d{2}$/, "month must be YYYY-MM")
+        .optional(),
+    })
+    .optional()
+    .default({}),
+});

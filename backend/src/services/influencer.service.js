@@ -5,7 +5,13 @@ import User from "../models/User.model.js";
 import { HTTP_STATUS } from "../constants/httpStatus.js";
 import { AppError } from "../utils/AppError.js";
 import { enqueueProfileEmbedding } from "../queues/embedding.queue.js";
-import { bumpInfluencerCacheVersion } from "./cache.service.js";
+import {
+  buildSearchCacheKey,
+  bumpInfluencerCacheVersion,
+  getSearchCache,
+  setSearchCache,
+} from "./cache.service.js";
+import { buildPublicActiveCreatorFilter } from "./subscription.service.js";
 
 const SORT_MAP = {
   followers_desc: { maxFollowers: -1, createdAt: -1 },
@@ -22,7 +28,24 @@ export async function browseInfluencers({
   promotionMode,
   verifiedOnly,
 }) {
-  const filter = { isActive: true };
+  const cacheKey = buildSearchCacheKey("influencers:browse", {
+    page,
+    limit,
+    sortBy,
+    city,
+    niche,
+    promotionMode,
+    verifiedOnly,
+  });
+  const cached = getSearchCache(cacheKey);
+  if (cached) {
+    return {
+      ...cached,
+      meta: { cacheHit: true },
+    };
+  }
+
+  const filter = buildPublicActiveCreatorFilter();
 
   if (city) {
     filter.$or = [
@@ -58,7 +81,7 @@ export async function browseInfluencers({
 
   const totalPages = Math.max(1, Math.ceil(totalItems / limit));
 
-  return {
+  const payload = {
     items,
     pagination: {
       page,
@@ -68,10 +91,19 @@ export async function browseInfluencers({
       hasNextPage: page < totalPages,
     },
   };
+  setSearchCache(cacheKey, payload);
+
+  return {
+    ...payload,
+    meta: { cacheHit: false },
+  };
 }
 
 export async function getPublicInfluencerById(id) {
-  const profile = await InfluencerProfile.findOne({ _id: id, isActive: true })
+  const profile = await InfluencerProfile.findOne({
+    _id: id,
+    ...buildPublicActiveCreatorFilter(),
+  })
     .select("-profileEmbedding")
     .lean();
 
@@ -148,6 +180,14 @@ export async function updateMyInfluencerProfile(userId, updates) {
 
   await enqueueProfileEmbedding(profile._id, "PROFILE_UPDATE");
   bumpInfluencerCacheVersion().catch(() => {});
+  import("./vectorStore.service.js")
+    .then(async (m) => {
+      await Promise.allSettled([
+        m.syncCreatorPublicChunk(profile._id),
+        m.syncInfluencerPrivateChunks(profile._id),
+      ]);
+    })
+    .catch(() => {});
 
   if (updates.avatarUrl !== undefined) {
     await User.findByIdAndUpdate(userId, {

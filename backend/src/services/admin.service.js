@@ -16,7 +16,16 @@ import {
   enqueueBatchEmbeddings,
   enqueueProfileEmbedding,
 } from "../queues/embedding.queue.js";
-import { bumpInfluencerCacheVersion } from "./cache.service.js";
+import {
+  bumpInfluencerCacheVersion,
+  invalidateAllSearchCaches,
+  setSubStatusCache,
+} from "./cache.service.js";
+import {
+  buildSubCacheEntry,
+  clearInfluencerSubCache,
+  getGlobalPricing,
+} from "./subscription.service.js";
 import { ROLES } from "../constants/roles.js";
 import { PLANS } from "../constants/plans.js";
 import { HTTP_STATUS } from "../constants/httpStatus.js";
@@ -152,7 +161,7 @@ export async function listAdminInfluencers({
 
   const skip = (page - 1) * limit;
 
-  const [items, totalItems] = await Promise.all([
+  const [rawItems, totalItems, globalPricing] = await Promise.all([
     InfluencerProfile.find(filter)
       .select("-profileEmbedding")
       .populate("userId", "name email phone isActive")
@@ -161,7 +170,20 @@ export async function listAdminInfluencers({
       .limit(limit)
       .lean(),
     InfluencerProfile.countDocuments(filter),
+    getGlobalPricing(),
   ]);
+
+  const defaultMonthlyPrice = globalPricing.defaultInfluencerMonthlyPrice;
+  const items = rawItems.map((item) => {
+    const customAmount = Number(item?.customPricing?.nextCycleAmount);
+    const hasCustomPrice = Number.isFinite(customAmount) && customAmount > 0;
+    return {
+      ...item,
+      effectiveRenewalPrice: hasCustomPrice ? customAmount : defaultMonthlyPrice,
+      wasCustomPrice: hasCustomPrice,
+      defaultMonthlyPrice,
+    };
+  });
 
   const totalPages = Math.max(1, Math.ceil(totalItems / limit));
 
@@ -207,6 +229,21 @@ export async function updateInfluencerStatus(id, { isVerified, isActive }) {
     .select("-profileEmbedding")
     .lean();
 
+  if (profile) {
+    clearInfluencerSubCache(profile);
+    const cacheEntry = buildSubCacheEntry(profile);
+    setSubStatusCache(profile._id, cacheEntry);
+    setSubStatusCache(profile.userId, cacheEntry);
+    import("./vectorStore.service.js")
+      .then(async (m) => {
+        await Promise.allSettled([
+          m.syncCreatorPublicChunk(profile),
+          m.syncInfluencerPrivateChunks(profile._id),
+        ]);
+      })
+      .catch(() => {});
+  }
+  invalidateAllSearchCaches();
   bumpInfluencerCacheVersion().catch(() => {});
 
   return profile;
@@ -375,6 +412,16 @@ export async function bulkImportInfluencers(fileBuffer) {
   if (importedProfileIds.length > 0) {
     await enqueueBatchEmbeddings(importedProfileIds, "ADMIN_BULK_IMPORT");
     bumpInfluencerCacheVersion().catch(() => {});
+    import("./vectorStore.service.js")
+      .then(async (m) => {
+        for (const pid of importedProfileIds) {
+          await Promise.allSettled([
+            m.syncCreatorPublicChunk(pid),
+            m.syncInfluencerPrivateChunks(pid),
+          ]);
+        }
+      })
+      .catch(() => {});
   }
 
   return {
@@ -552,6 +599,14 @@ export async function adminCreateInfluencer(payload) {
 
   await enqueueProfileEmbedding(createdProfile._id, "ADMIN_DIRECT");
   bumpInfluencerCacheVersion().catch(() => {});
+  import("./vectorStore.service.js")
+    .then(async (m) => {
+      await Promise.allSettled([
+        m.syncCreatorPublicChunk(createdProfile._id),
+        m.syncInfluencerPrivateChunks(createdProfile._id),
+      ]);
+    })
+    .catch(() => {});
 
   const userObj = createdUser.toObject();
   delete userObj.passwordHash;

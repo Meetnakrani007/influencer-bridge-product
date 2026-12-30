@@ -11,6 +11,7 @@ import {
 import { createAndEmitNotification } from "./notification.service.js";
 import { emitToConversation, emitToUser } from "../config/socket.js";
 import { bumpInfluencerCacheVersion } from "./cache.service.js";
+import { recordApproach } from "./approach.service.js";
 
 const INFLUENCER_ALLOWED_STATUSES = new Set([
   "VIEWED",
@@ -275,6 +276,15 @@ export async function createCollaborationRequest(userId, payload) {
     entityId: request._id,
     entityType: "CollaborationRequest",
   });
+
+  // Non-blocking counter-only approach tracking (no who-chatted doc stored)
+  recordApproach({
+    influencerId: influencer._id,
+    strict: false,
+  }).catch(() => {});
+  import("./vectorStore.service.js")
+    .then((m) => m.syncBusinessPrivateChunks(userId))
+    .catch(() => {});
 
   return {
     request,
@@ -543,6 +553,10 @@ export async function updateCollaborationStatus(
   if (conversation) {
     emitToConversation(conversation._id, "request:status_updated", statusPayload);
   }
+
+  import("./vectorStore.service.js")
+    .then((m) => m.syncBusinessPrivateChunks(request.userId))
+    .catch(() => {});
 
   return {
     request,

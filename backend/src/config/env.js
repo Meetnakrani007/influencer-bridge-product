@@ -102,6 +102,45 @@ const envSchema = z.object({
     return typeof clean === "string" && clean === "" ? undefined : clean;
   }, z.string().min(1).default("InfluencerBridge")),
   TOTP_ENCRYPTION_KEY: z.string().optional().default(""),
+  CRON_SECRET: z.preprocess(
+    (v) => (typeof v === "string" ? stripQuotesAndWhitespace(v) : ""),
+    z.string().optional().default("")
+  ),
+  SUBSCRIPTION_TEST_MODE: z.preprocess((v) => {
+    if (typeof v === "boolean") return v;
+    const clean = String(stripQuotesAndWhitespace(v) ?? "").toLowerCase();
+    return clean === "true" || clean === "1";
+  }, z.boolean().default(false)),
+  REQUIRE_APPROACH_FOR_REVIEW: z.preprocess((v) => {
+    if (typeof v === "boolean") return v;
+    if (v === undefined || v === null || stripQuotesAndWhitespace(v) === "") {
+      return true;
+    }
+    const clean = String(stripQuotesAndWhitespace(v)).toLowerCase();
+    return clean !== "false" && clean !== "0";
+  }, z.boolean().default(true)),
+  GOOGLE_CLIENT_ID: z.preprocess(
+    (v) => (typeof v === "string" ? stripQuotesAndWhitespace(v) : ""),
+    z.string().optional().default("")
+  ),
+  GOOGLE_REQUIRE_EMAIL_LINK_VERIFY: z.preprocess((v) => {
+    if (typeof v === "boolean") return v;
+    if (v === undefined || v === null || stripQuotesAndWhitespace(v) === "") {
+      return true;
+    }
+    const clean = String(stripQuotesAndWhitespace(v)).toLowerCase();
+    return clean !== "false" && clean !== "0";
+  }, z.boolean().default(true)),
+  AUTH_TEST_MODE: z.preprocess((v) => {
+    if (typeof v === "boolean") return v;
+    const clean = String(stripQuotesAndWhitespace(v) ?? "").toLowerCase();
+    return clean === "true" || clean === "1";
+  }, z.boolean().default(false)),
+  USE_ATLAS_VECTOR_SEARCH: z.preprocess((v) => {
+    if (typeof v === "boolean") return v;
+    const clean = String(stripQuotesAndWhitespace(v) ?? "").toLowerCase();
+    return clean === "true" || clean === "1";
+  }, z.boolean().default(false)),
 });
 
 const parsed = envSchema.safeParse(process.env);

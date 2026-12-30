@@ -1,5 +1,6 @@
 import { HTTP_STATUS } from "../constants/httpStatus.js";
 import * as adminService from "../services/admin.service.js";
+import * as adminLogService from "../services/adminLog.service.js";
 
 export async function getAdminStatsController(_req, res, next) {
   try {
@@ -103,6 +104,59 @@ export async function reindexEmbeddingsController(req, res, next) {
     res.status(HTTP_STATUS.OK).json({
       success: true,
       message: "Embedding re-index jobs queued",
+      data,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getAdminDashboardOverviewController(req, res, next) {
+  try {
+    const data = await adminLogService.getAdminDashboardOverview(req.query.month);
+    res.status(HTTP_STATUS.OK).json({
+      success: true,
+      data,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getAdminDashboardCreatorsController(req, res, next) {
+  try {
+    const data = await adminLogService.getAdminDashboardCreators(req.query);
+    res.status(HTTP_STATUS.OK).json({
+      success: true,
+      data,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getAdminInfluencerLogsController(req, res, next) {
+  try {
+    const data = await adminLogService.getAdminInfluencerLogs(
+      req.params.influencerId
+    );
+    res.status(HTTP_STATUS.OK).json({
+      success: true,
+      data,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function recomputeAdminLogsController(req, res, next) {
+  try {
+    const data = await adminLogService.recomputeAllAdminLogs(
+      req.body?.month || req.query?.month
+    );
+    res.status(HTTP_STATUS.OK).json({
+      success: true,
+      message: "Admin influencer logs recomputed",
       data,
     });
   } catch (err) {

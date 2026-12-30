@@ -4,6 +4,8 @@ import path from "node:path";
 import { Router } from "express";
 import multer from "multer";
 import { authenticate } from "../middlewares/auth.middleware.js";
+import { requireEmailVerified } from "../middlewares/emailVerified.middleware.js";
+import { requireActiveInfluencerSubscription } from "../middlewares/subscription.middleware.js";
 import { validate } from "../middlewares/validate.middleware.js";
 import { AppError } from "../utils/AppError.js";
 import { HTTP_STATUS } from "../constants/httpStatus.js";
@@ -63,7 +65,7 @@ const chatUpload = multer({
 
 const router = Router();
 
-router.use(authenticate);
+router.use(authenticate, requireEmailVerified, requireActiveInfluencerSubscription);
 
 router.get(
   "/conversations",

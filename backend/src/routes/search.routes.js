@@ -44,6 +44,7 @@ function requireBridgeBotAuth(req, _res, next) {
 
 const router = Router();
 
+router.get("/", validate(filterSearchSchema), filterSearchController);
 router.get("/filters", validate(filterSearchSchema), filterSearchController);
 router.post(
   "/chat",

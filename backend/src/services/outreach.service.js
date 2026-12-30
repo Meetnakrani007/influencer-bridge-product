@@ -2,6 +2,7 @@ import InfluencerProfile from "../models/InfluencerProfile.model.js";
 import OutreachLead from "../models/OutreachLead.model.js";
 import { HTTP_STATUS } from "../constants/httpStatus.js";
 import { AppError } from "../utils/AppError.js";
+import { recordApproach } from "./approach.service.js";
 
 export async function logOutreachLead({
   businessId = null,
@@ -28,6 +29,13 @@ export async function logOutreachLead({
     searchQuery: searchQuery || undefined,
     message: message || undefined,
   });
+
+  if (businessId) {
+    recordApproach({
+      influencerId: influencer._id,
+      strict: false,
+    }).catch(() => {});
+  }
 
   return lead;
 }

@@ -1,11 +1,11 @@
 import { env } from "../config/env.js";
 import InfluencerProfile from "../models/InfluencerProfile.model.js";
 import {
-  buildDeterministicCacheKey,
-  getCachedJson,
-  getCacheVersion,
-  setCachedJson,
+  buildSearchCacheKey,
+  getSearchCache,
+  setSearchCache,
 } from "./cache.service.js";
+import { buildPublicActiveCreatorFilter } from "./subscription.service.js";
 
 const SORT_MAP = {
   followers_desc: { maxFollowers: -1, createdAt: -1 },
@@ -29,7 +29,7 @@ function buildMongoFilter({
   verifiedOnly,
   fastRespondersOnly,
 }) {
-  const filter = { isActive: true };
+  const filter = buildPublicActiveCreatorFilter();
   const andConditions = [];
 
   if (q) {
@@ -95,15 +95,14 @@ export async function searchInfluencersByFilters(params) {
     ...filterParams
   } = params;
 
-  const version = await getCacheVersion();
-  const cacheKey = buildDeterministicCacheKey("search:filters", version, {
+  const cacheKey = buildSearchCacheKey("search:filters", {
     page,
     limit,
     sortBy,
     ...filterParams,
   });
 
-  const cached = await getCachedJson(cacheKey);
+  const cached = getSearchCache(cacheKey);
   if (cached) {
     return {
       ...cached,
@@ -141,7 +140,7 @@ export async function searchInfluencersByFilters(params) {
     },
   };
 
-  await setCachedJson(cacheKey, payload, 60);
+  setSearchCache(cacheKey, payload);
 
   return {
     ...payload,
@@ -203,6 +202,20 @@ async function fallbackKeywordSearch({ query, filters = {}, limit = 10 }) {
   });
 }
 
+async function filterOutExpiredCreators(influencers) {
+  if (!Array.isArray(influencers) || influencers.length === 0) return [];
+  const ids = influencers.map((i) => i?._id).filter(Boolean);
+  if (ids.length === 0) return [];
+  const activeDocs = await InfluencerProfile.find({
+    _id: { $in: ids },
+    ...buildPublicActiveCreatorFilter(),
+  })
+    .select("_id")
+    .lean();
+  const allowedIds = new Set(activeDocs.map((d) => String(d._id)));
+  return influencers.filter((i) => allowedIds.has(String(i?._id)));
+}
+
 export async function searchInfluencersByChat({
   query,
   filters = {},
@@ -210,14 +223,13 @@ export async function searchInfluencersByChat({
 }) {
   const normalizedQuery = query.trim().toLowerCase().replace(/\s+/g, " ");
 
-  const version = await getCacheVersion();
-  const cacheKey = buildDeterministicCacheKey("search:chat:public", version, {
+  const cacheKey = buildSearchCacheKey("search:chat:public", {
     query: normalizedQuery,
     filters,
     limit,
   });
 
-  const cached = await getCachedJson(cacheKey);
+  const cached = getSearchCache(cacheKey);
   if (cached) {
     return sanitizePublicChatResponse(cached);
   }
@@ -248,10 +260,24 @@ export async function searchInfluencersByChat({
       throw new Error("Invalid response payload from AI service");
     }
 
-    const publicPayload = sanitizePublicChatResponse(data);
-    await setCachedJson(cacheKey, publicPayload, 30);
+    const activeInfluencers = await filterOutExpiredCreators(data.influencers);
+    const hadMatches = Array.isArray(data.influencers) && data.influencers.length > 0;
+    const sanitized = sanitizePublicChatResponse({
+      ...data,
+      influencers: activeInfluencers,
+      matched: activeInfluencers.length > 0,
+      showExploreLink:
+        hadMatches && activeInfluencers.length === 0
+          ? true
+          : Boolean(data.showExploreLink),
+      assistantMessage:
+        hadMatches && activeInfluencers.length === 0
+          ? "I could not find any registered creators matching those exact details. Try adjusting your city, budget, or browse all creators."
+          : data.assistantMessage,
+    });
+    setSearchCache(cacheKey, sanitized);
 
-    return publicPayload;
+    return sanitized;
   } catch (err) {
     clearTimeout(timeoutId);
     console.warn(`[Search Gateway] AI service fallback triggered: ${err.message}`);

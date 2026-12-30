@@ -97,6 +97,9 @@ function logDevEmailFallback({ to, subject, devMeta, reason }) {
   if (devMeta?.otp) {
     console.log(`OTP:     ${devMeta.otp}`);
   }
+  if (devMeta?.verifyUrl) {
+    console.log(`LINK:    ${devMeta.verifyUrl}`);
+  }
   console.log("==========================================\n");
 }
 
@@ -290,6 +293,44 @@ export async function sendOtpEmail({
 
 export async function sendTransactionalEmail(payload) {
   return sendEmail(payload);
+}
+
+export async function sendVerificationLinkEmail({
+  to,
+  verifyUrl,
+  name = "there",
+  expiresMinutes = 30,
+}) {
+  const safeName = String(name || "there").replace(/[<>]/g, "");
+  const htmlContent = `
+  <div style="font-family: 'Plus Jakarta Sans', Arial, sans-serif; max-width: 520px; margin: 0 auto; background: #0f172a; color: #f8fafc; padding: 32px; border-radius: 16px; border: 1px solid #1e293b;">
+    <div style="font-size: 18px; font-weight: 700; color: #818cf8; margin-bottom: 16px;">InfluencerBridge</div>
+    <h2 style="margin: 0 0 10px; font-size: 20px; color: #ffffff;">Verify your email address</h2>
+    <p style="margin: 0 0 22px; font-size: 14px; line-height: 1.6; color: #cbd5e1;">Hi ${safeName}, click the button below to activate your InfluencerBridge account.</p>
+    <div style="text-align: center; margin: 24px 0;">
+      <a href="${verifyUrl}" style="display: inline-block; background: linear-gradient(90deg, #6366f1, #7c3aed); color: #ffffff; text-decoration: none; font-weight: 600; font-size: 14px; padding: 12px 28px; border-radius: 10px;">Verify Email Address</a>
+    </div>
+    <p style="margin: 0 0 10px; font-size: 12px; color: #94a3b8; word-break: break-all;">Or copy and paste this link: <a href="${verifyUrl}" style="color: #a5b4fc;">${verifyUrl}</a></p>
+    <p style="margin: 0 0 8px; font-size: 12px; color: #94a3b8;">This link expires in ${expiresMinutes} minutes.</p>
+    <p style="margin: 0; font-size: 12px; color: #64748b;">If you did not create this account, you can safely ignore this email.</p>
+  </div>
+  `;
+  const text = [
+    "InfluencerBridge",
+    "",
+    `Hi ${safeName}, click the link below to verify your email address:`,
+    verifyUrl,
+    "",
+    `This link expires in ${expiresMinutes} minutes.`,
+  ].join("\n");
+
+  return sendEmail({
+    to,
+    subject: "Verify your InfluencerBridge account",
+    htmlContent,
+    text,
+    devMeta: { verifyUrl },
+  });
 }
 
 export async function sendVerificationOtpEmail(to, otp) {

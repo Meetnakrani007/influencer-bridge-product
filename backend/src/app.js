@@ -32,12 +32,23 @@ app.use(
 );
 app.use(morgan(env.NODE_ENV === "production" ? "combined" : "dev"));
 
-// Health endpoint MUST be registered BEFORE any rate limiter so it never returns 429
+// Health endpoints MUST be registered BEFORE any rate limiter or 404 handler
+const healthPayload = () => ({
+  status: "ok",
+  service: "influencer-portal-backend",
+  timestamp: new Date().toISOString(),
+});
+
+app.get("/", (_req, res) => {
+  res.status(200).json(healthPayload());
+});
+
+app.get("/health", (_req, res) => {
+  res.status(200).json(healthPayload());
+});
+
 app.get("/api/v1/health", (_req, res) => {
-  res.status(200).json({
-    status: "ok",
-    timestamp: new Date().toISOString(),
-  });
+  res.status(200).json(healthPayload());
 });
 
 // Serve safe chat uploads with nosniff header (never execute uploaded files)

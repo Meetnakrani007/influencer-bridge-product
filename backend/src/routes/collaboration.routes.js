@@ -2,6 +2,8 @@ import { Router } from "express";
 import { ROLES } from "../constants/roles.js";
 import { authenticate } from "../middlewares/auth.middleware.js";
 import { authorizeRoles } from "../middlewares/rbac.middleware.js";
+import { requireEmailVerified } from "../middlewares/emailVerified.middleware.js";
+import { requireActiveInfluencerSubscription } from "../middlewares/subscription.middleware.js";
 import { validate } from "../middlewares/validate.middleware.js";
 import {
   collaborationRequestIdParamSchema,
@@ -28,7 +30,7 @@ import {
 
 const router = Router();
 
-router.use(authenticate);
+router.use(authenticate, requireEmailVerified);
 
 router.post(
   "/saved/:influencerId",
@@ -77,16 +79,19 @@ router.get(
 router.get(
   "/requests/incoming",
   authorizeRoles(ROLES.INFLUENCER),
+  requireActiveInfluencerSubscription,
   validate(listCollaborationRequestsQuerySchema),
   listIncomingRequestsController
 );
 router.get(
   "/requests/:id",
+  requireActiveInfluencerSubscription,
   validate(collaborationRequestIdParamSchema),
   getRequestByIdController
 );
 router.patch(
   "/requests/:id/status",
+  requireActiveInfluencerSubscription,
   validate(updateCollaborationStatusSchema),
   updateRequestStatusController
 );

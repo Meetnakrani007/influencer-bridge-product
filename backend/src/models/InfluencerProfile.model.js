@@ -157,6 +157,76 @@ const influencerProfileSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    planType: {
+      type: String,
+      default: "monthly",
+      trim: true,
+    },
+    subscriptionStatus: {
+      type: String,
+      enum: ["active", "expired", "pending_payment"],
+      default: "pending_payment",
+    },
+    subscriptionStartedAt: {
+      type: Date,
+      default: null,
+    },
+    subscriptionExpiresAt: {
+      type: Date,
+      default: null,
+    },
+    billingCycleNumber: {
+      type: Number,
+      default: 1,
+      min: 1,
+    },
+    customPricing: {
+      nextCycleAmount: {
+        type: Number,
+        default: null,
+        min: 1,
+      },
+      reason: {
+        type: String,
+        default: "",
+        trim: true,
+        maxlength: 500,
+      },
+      resetAfterPayment: {
+        type: Boolean,
+        default: false,
+      },
+      updatedBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+        default: null,
+      },
+      updatedAt: {
+        type: Date,
+        default: null,
+      },
+    },
+    renewalNotifications: {
+      cycleNumber: {
+        type: Number,
+        default: 1,
+        min: 1,
+      },
+      sentCount: {
+        type: Number,
+        default: 0,
+        min: 0,
+      },
+      sentStages: {
+        type: [String],
+        enum: ["7d_before", "3d_before", "expired", "price_updated"],
+        default: [],
+      },
+      lastSentAt: {
+        type: Date,
+        default: null,
+      },
+    },
     avatarUrl: {
       type: String,
       default: null,
@@ -202,6 +272,19 @@ const influencerProfileSchema = new mongoose.Schema(
         default: "New on platform",
       },
     },
+    ratingStats: {
+      average: {
+        type: Number,
+        default: 0,
+        min: 0,
+        max: 5,
+      },
+      count: {
+        type: Number,
+        default: 0,
+        min: 0,
+      },
+    },
   },
   {
     timestamps: true,
@@ -227,6 +310,15 @@ influencerProfileSchema.index({
   maxFollowers: -1,
 });
 influencerProfileSchema.index({ isActive: 1, niches: 1, maxFollowers: -1 });
+
+// Partial Discovery Index (indexes ONLY active, verified creators for sub-10ms misses)
+influencerProfileSchema.index(
+  { isVerified: 1, subscriptionStatus: 1, maxFollowers: -1, subscriptionExpiresAt: 1 },
+  { partialFilterExpression: { isVerified: true, subscriptionStatus: "active" } }
+);
+
+// Cron Expiry Sweep Index
+influencerProfileSchema.index({ subscriptionStatus: 1, subscriptionExpiresAt: 1 });
 
 // Atlas Vector Search index definition
 influencerProfileSchema.searchIndex({

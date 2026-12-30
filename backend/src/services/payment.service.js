@@ -17,6 +17,7 @@ import {
   verifyWebhookSignature,
 } from "../utils/razorpaySignature.js";
 import { issueAndStoreTokens, sanitizeUser } from "./auth.service.js";
+import { THIRTY_DAYS_MS } from "./subscription.service.js";
 
 export async function initiateInfluencerPayment({
   name,
@@ -114,13 +115,26 @@ export async function commitPaidInfluencer({
     status: "CAPTURED",
   });
 
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + THIRTY_DAYS_MS);
   const profile = await InfluencerProfile.create({
     userId: user._id,
     ...profileFields,
     paymentId: payment._id,
     registrationSource: "PAID_999",
+    planType: "monthly",
+    subscriptionStatus: "active",
     isVerified: true,
     isActive: true,
+    subscriptionStartedAt: now,
+    subscriptionExpiresAt: expiresAt,
+    billingCycleNumber: 1,
+    renewalNotifications: {
+      cycleNumber: 1,
+      sentCount: 0,
+      sentStages: [],
+      lastSentAt: null,
+    },
     embeddingStatus: "PENDING",
   });
 
@@ -128,6 +142,14 @@ export async function commitPaidInfluencer({
 
   await enqueueProfileEmbedding(profile._id, "PAID_999_ONBOARDING");
   bumpInfluencerCacheVersion().catch(() => {});
+  import("./vectorStore.service.js")
+    .then(async (m) => {
+      await Promise.allSettled([
+        m.syncCreatorPublicChunk(profile),
+        m.syncInfluencerPrivateChunks(profile._id),
+      ]);
+    })
+    .catch(() => {});
 
   return {
     user,
@@ -177,7 +199,7 @@ export async function completeInfluencerRegistration({
     razorpaySignature,
   });
 
-  const { accessToken, refreshToken } = await issueAndStoreTokens(user);
+  const { accessToken, refreshToken } = await issueAndStoreTokens(user, profile);
 
   return {
     user: sanitizeUser(user),

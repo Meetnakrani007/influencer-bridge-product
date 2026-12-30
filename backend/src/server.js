@@ -6,11 +6,15 @@ import { initSocket } from "./config/socket.js";
 import { cleanupLegacySuspensions } from "./services/moderation.service.js";
 import { reconcileCollaborationStatuses } from "./services/collaboration.service.js";
 import { getEmailProviderStatus } from "./services/email.service.js";
+import { seedRolePolicyKnowledgeBase } from "./services/vectorStore.service.js";
 
 await connectDB();
 await cleanupLegacySuspensions();
 await reconcileCollaborationStatuses().catch((err) => {
   console.warn("[RECONCILE] Failed to reconcile collaboration statuses:", err.message);
+});
+seedRolePolicyKnowledgeBase().catch((err) => {
+  console.warn("[VectorStore] Policy KB auto-seed warning:", err.message);
 });
 
 const server = http.createServer(app);
