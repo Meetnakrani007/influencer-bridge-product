@@ -5,12 +5,14 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowDown,
   Bot,
+  Lock,
   Plus,
   Send,
   Sparkles,
   User,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { ROLES } from "@/constants/enums";
 import { useBridgeBot } from "@/context/BridgeBotContext";
 import { collaborationService } from "@/services/collaboration.service";
 import { getApiErrorMessage } from "@/utils/formatters";
@@ -40,7 +42,8 @@ function TypingIndicator() {
 }
 
 export default function BotChatPage() {
-  const { isAuthenticated, loading: authLoading } = useAuth();
+  const { user, isAuthenticated, isSubscriptionLocked, loading: authLoading } =
+    useAuth();
   const { messages, isLoading, sendMessage, clearChat, roleKey, roleConfig } =
     useBridgeBot();
 
@@ -165,6 +168,42 @@ export default function BotChatPage() {
               Create Account
             </Link>
           </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (
+    isAuthenticated &&
+    user?.role === ROLES.INFLUENCER &&
+    isSubscriptionLocked
+  ) {
+    return (
+      <div className="flex min-h-[calc(100vh-3.5rem)] items-center justify-center px-4 py-12">
+        <div className="w-full max-w-md space-y-6 rounded-2xl border border-amber-500/25 bg-[#111524] p-8 text-center shadow-2xl shadow-black/40">
+          <div className="mx-auto flex size-16 items-center justify-center rounded-2xl border border-amber-500/30 bg-amber-500/15 text-amber-400">
+            <Lock className="h-8 w-8" />
+          </div>
+          <div className="space-y-2">
+            <h1 className="font-heading text-2xl font-bold text-white">
+              BridgeBot Locked
+            </h1>
+            <p className="text-sm leading-relaxed text-slate-400">
+              Your creator subscription is currently inactive or expired. Renew
+              your monthly plan to unlock BridgeBot and restore your verified
+              profile visibility.
+            </p>
+          </div>
+          <Link
+            to="/subscription/activate"
+            className={buttonVariants({
+              variant: "primary",
+              size: "lg",
+              className: "w-full",
+            })}
+          >
+            Activate / Renew Subscription
+          </Link>
         </div>
       </div>
     );

@@ -77,7 +77,9 @@ export function BridgeBotProvider({ children }) {
   messagesRef.current = messages;
 
   const userIdentityKey = isAuthenticated
-    ? `${user?._id || user?.id || user?.email || "auth"}:${user?.role || "USER"}`
+    ? `${user?._id || user?.id || user?.email || "auth"}:${user?.role || "USER"}:${
+        user?.role === ROLES.INFLUENCER && isSubscriptionLocked ? "locked" : "ok"
+      }`
     : "guest";
 
   const prevIdentityRef = useRef(userIdentityKey);
@@ -111,7 +113,14 @@ export function BridgeBotProvider({ children }) {
   const sendMessage = useCallback(
     async (queryText) => {
       const clean = String(queryText || "").trim();
-      if (!isAuthenticated || clean.length < 1 || isLoading) return;
+      if (
+        !isAuthenticated ||
+        (user?.role === ROLES.INFLUENCER && isSubscriptionLocked) ||
+        clean.length < 1 ||
+        isLoading
+      ) {
+        return;
+      }
 
       const currentEpoch = epochRef.current;
       const history = messagesRef.current
@@ -173,7 +182,7 @@ export function BridgeBotProvider({ children }) {
         }
       }
     },
-    [isAuthenticated, isLoading]
+    [isAuthenticated, isLoading, isSubscriptionLocked, user?.role]
   );
 
   const value = useMemo(

@@ -3,6 +3,7 @@ import { HTTP_STATUS } from "../constants/httpStatus.js";
 import { AppError } from "../utils/AppError.js";
 import { verifyAccessToken } from "../utils/jwt.js";
 import { bridgeBotLimiter } from "../middlewares/rateLimit.middleware.js";
+import { requireActiveInfluencerSubscription } from "../middlewares/subscription.middleware.js";
 import { validate } from "../middlewares/validate.middleware.js";
 import {
   chatSearchSchema,
@@ -33,6 +34,9 @@ function requireBridgeBotAuth(req, _res, next) {
     req.user = {
       userId: decoded.userId,
       role: decoded.role,
+      influencerId: decoded.influencerId || null,
+      isVerified: decoded.isVerified,
+      subExp: decoded.subExp,
     };
     return next();
   } catch {
@@ -49,6 +53,7 @@ router.get("/filters", validate(filterSearchSchema), filterSearchController);
 router.post(
   "/chat",
   requireBridgeBotAuth,
+  requireActiveInfluencerSubscription,
   bridgeBotLimiter,
   validate(chatSearchSchema),
   chatSearchController

@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { ROLES } from "@/constants/enums";
 import { useBridgeBot } from "@/context/BridgeBotContext";
 import BotMessageRenderer from "@/components/BotMessageRenderer";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -111,7 +112,7 @@ function loadSavedPosition() {
 }
 
 export default function FloatingAiBot() {
-  const { isAuthenticated } = useAuth();
+  const { user, isAuthenticated, isSubscriptionLocked } = useAuth();
   const { messages, isLoading, sendMessage, clearChat, roleConfig } =
     useBridgeBot();
   const location = useLocation();
@@ -136,7 +137,13 @@ export default function FloatingAiBot() {
   const [openDownward, setOpenDownward] = useState(false);
   const [openRightward, setOpenRightward] = useState(false);
 
+  const isExpiredInfluencer =
+    isAuthenticated &&
+    user?.role === ROLES.INFLUENCER &&
+    isSubscriptionLocked;
+
   const isHidden =
+    isExpiredInfluencer ||
     pathname.startsWith("/bot") ||
     pathname.startsWith("/ai-chat") ||
     pathname.startsWith("/messages") ||

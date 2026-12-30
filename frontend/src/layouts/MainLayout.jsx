@@ -94,6 +94,7 @@ function SidebarNavItem({
   badgeCount,
   badgeTone = "indigo",
   onlineDot = false,
+  locked = false,
   end = false,
   activeMatch,
   onClick,
@@ -119,11 +120,18 @@ function SidebarNavItem({
       {expanded && (
         <>
           <span className="flex-1 truncate whitespace-nowrap">{label}</span>
-          {onlineDot && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-medium text-emerald-500 dark:text-emerald-400">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              Live
+          {locked ? (
+            <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/25 bg-amber-500/12 px-1.5 py-0.5 text-[10px] font-medium text-amber-400">
+              <Lock className="h-2.5 w-2.5" />
+              Locked
             </span>
+          ) : (
+            onlineDot && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-medium text-emerald-500 dark:text-emerald-400">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                Live
+              </span>
+            )
           )}
           {badgeCount > 0 && (
             <span
@@ -145,7 +153,10 @@ function SidebarNavItem({
           )}
         />
       )}
-      {!expanded && onlineDot && (
+      {!expanded && locked && (
+        <span className="absolute right-2.5 top-2 h-2 w-2 rounded-full bg-amber-400 ring-2 ring-sidebar" />
+      )}
+      {!expanded && !locked && onlineDot && (
         <span className="absolute right-2.5 top-2 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-sidebar" />
       )}
     </NavLink>
@@ -159,7 +170,7 @@ function SidebarContent({
   showPinButton = false,
   onNavigate,
 }) {
-  const { user, isAuthenticated, logout } = useAuth();
+  const { user, isAuthenticated, isSubscriptionLocked, logout } = useAuth();
   const { unreadNotificationCount, unreadMessageCount } = useSocket();
   const navigate = useNavigate();
 
@@ -256,7 +267,10 @@ function SidebarContent({
               to="/bot"
               icon={Bot}
               label="BridgeBot"
-              onlineDot
+              onlineDot={
+                !(user?.role === ROLES.INFLUENCER && isSubscriptionLocked)
+              }
+              locked={user?.role === ROLES.INFLUENCER && isSubscriptionLocked}
               expanded={expanded}
               onClick={onNavigate}
             />
