@@ -456,8 +456,13 @@ export async function googleAuthLogin({
       "Admin self-registration via Google is not allowed."
     );
   }
-  const newUserRole =
-    requestedRole === "influencer" ? ROLES.INFLUENCER : ROLES.BUSINESS;
+  if (requestedRole === "influencer") {
+    throw new AppError(
+      HTTP_STATUS.FORBIDDEN,
+      "Influencer registration via Google is disabled. Please register with your email and password."
+    );
+  }
+  const newUserRole = ROLES.BUSINESS;
 
   let user = await User.findOne({
     $or: [{ googleId: googlePayload.sub }, { email: googlePayload.email }],
@@ -473,6 +478,12 @@ export async function googleAuthLogin({
     }
     if (!user.isActive) {
       throw new AppError(HTTP_STATUS.FORBIDDEN, "Account is deactivated");
+    }
+    if (user.role === ROLES.INFLUENCER) {
+      throw new AppError(
+        HTTP_STATUS.FORBIDDEN,
+        "Google sign-in is not available for Influencer accounts. Please sign in with your email and password."
+      );
     }
 
     user.googleId = user.googleId || googlePayload.sub;

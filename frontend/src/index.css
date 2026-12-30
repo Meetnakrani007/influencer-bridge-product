@@ -154,6 +154,12 @@
     color-scheme: dark;
   }
 
+  .gsi-button-wrap iframe {
+    color-scheme: light !important;
+    background: transparent !important;
+    border-radius: 9999px !important;
+  }
+
   body {
     @apply bg-background text-foreground;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";

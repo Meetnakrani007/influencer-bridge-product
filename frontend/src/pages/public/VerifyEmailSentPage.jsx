@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import { AlertCircle, ArrowLeft, CheckCircle2, Loader2, Mail } from "lucide-react";
+import { getHomePathForUser, useAuth } from "@/context/AuthContext";
 import { authService } from "@/services/auth.service";
 import { getApiErrorMessage } from "@/utils/formatters";
 import { Button } from "@/components/ui/button";
@@ -11,11 +12,107 @@ import { FadeUp } from "@/components/common/MotionPrimitives";
 
 export default function VerifyEmailSentPage() {
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const { user, isAuthenticated, refreshUser } = useAuth();
   const [email, setEmail] = useState(searchParams.get("email") || "");
   const [cooldown, setCooldown] = useState(0);
   const [sending, setSending] = useState(false);
   const [statusMsg, setStatusMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
+  const handledVerifiedRef = useRef(false);
+
+  const expectedEmail = (searchParams.get("email") || email || "")
+    .trim()
+    .toLowerCase();
+
+  const completeAndRedirect = useCallback(
+    async (verifiedUser) => {
+      if (handledVerifiedRef.current) return;
+      handledVerifiedRef.current = true;
+      toast.success("Email verified! Redirecting...");
+      try {
+        await refreshUser();
+      } catch {
+        // Proceed with verified user payload if hydrate fails transiently
+      }
+      try {
+        localStorage.removeItem("ib_email_verified_event");
+      } catch {
+        // Ignore storage errors
+      }
+      const target = getHomePathForUser(verifiedUser || user);
+      navigate(target, { replace: true });
+    },
+    [refreshUser, navigate, user]
+  );
+
+  // If already signed in & email-verified on this tab, leave "Check Your Inbox" immediately
+  useEffect(() => {
+    if (isAuthenticated && user?.isEmailVerified) {
+      completeAndRedirect(user);
+    }
+  }, [isAuthenticated, user, completeAndRedirect]);
+
+  // Listen across tabs for email verification completion (BroadcastChannel + localStorage fallback)
+  useEffect(() => {
+    const matchesTarget = (eventPayload) => {
+      if (!eventPayload || eventPayload.type !== "EMAIL_VERIFIED") return false;
+      const evEmail = String(eventPayload.email || "").trim().toLowerCase();
+      if (expectedEmail && evEmail && evEmail !== expectedEmail) return false;
+      return true;
+    };
+
+    let channel = null;
+    try {
+      if (typeof BroadcastChannel !== "undefined") {
+        channel = new BroadcastChannel("ib_auth_channel");
+        channel.onmessage = (event) => {
+          if (matchesTarget(event?.data)) {
+            completeAndRedirect(event.data.user);
+          }
+        };
+      }
+    } catch {
+      // Ignore BroadcastChannel errors
+    }
+
+    const handleStorage = (e) => {
+      if (e.key === "ib_email_verified_event" && e.newValue) {
+        try {
+          const parsed = JSON.parse(e.newValue);
+          if (matchesTarget(parsed)) {
+            completeAndRedirect(parsed.user);
+          }
+        } catch {
+          // Ignore malformed payload
+        }
+      }
+    };
+
+    // Also catch verification if it happened just before this effect attached
+    try {
+      const recentRaw = localStorage.getItem("ib_email_verified_event");
+      if (recentRaw) {
+        const recent = JSON.parse(recentRaw);
+        if (
+          matchesTarget(recent) &&
+          Date.now() - Number(recent.at || 0) < 5 * 60 * 1000
+        ) {
+          completeAndRedirect(recent.user);
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+
+    window.addEventListener("storage", handleStorage);
+    return () => {
+      window.removeEventListener("storage", handleStorage);
+      if (channel) {
+        channel.close();
+      }
+    };
+  }, [expectedEmail, completeAndRedirect]);
 
   useEffect(() => {
     if (cooldown <= 0) return;

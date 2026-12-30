@@ -16,7 +16,6 @@ import {
   Trash2,
 } from "lucide-react";
 import { getHomePathForUser, useAuth } from "@/context/AuthContext";
-import GoogleAuthButton from "@/components/auth/GoogleAuthButton";
 import { paymentService } from "@/services/payment.service";
 import { loadRazorpay } from "@/utils/loadRazorpay";
 import { getApiErrorMessage } from "@/utils/formatters";
@@ -363,32 +362,6 @@ export default function InfluencerRegisterPage() {
           <span className="text-red-500">*</span> Required fields
         </p>
       </div>
-
-      {step === 1 && (
-        <div className="space-y-3">
-          <GoogleAuthButton
-            role="influencer"
-            onSuccess={(u) => {
-              toast.success("Signed in with Google!");
-              navigate(getHomePathForUser(u), { replace: true });
-            }}
-            onNeedsVerification={(res) => {
-              toast.success("Click the verification link sent to your email.");
-              navigate(
-                `/verify-email-sent?email=${encodeURIComponent(
-                  res?.user?.email || email.trim()
-                )}`,
-                { replace: true }
-              );
-            }}
-          />
-          <div className="flex items-center gap-3 text-[11px] uppercase tracking-wider text-slate-400">
-            <span className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
-            <span>or continue with</span>
-            <span className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
-          </div>
-        </div>
-      )}
 
       {/* Progress Stepper */}
       <div className="grid grid-cols-3 gap-2">

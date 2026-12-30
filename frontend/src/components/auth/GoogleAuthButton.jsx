@@ -46,14 +46,17 @@ export default function GoogleAuthButton({
   };
 
   return (
-    <div className="space-y-2">
-      <div className="relative flex items-center justify-center rounded-xl border border-slate-200 bg-slate-50 p-1.5 backdrop-blur-md dark:border-white/12 dark:bg-white/[0.04]">
-        {busy ? (
-          <div className="flex h-10 items-center justify-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">
-            <Loader2 className="h-4 w-4 animate-spin text-indigo-400" />
-            <span>Signing in with Google...</span>
-          </div>
-        ) : (
+    <div className="flex w-full items-center justify-center">
+      {busy ? (
+        <div className="flex h-10 w-[320px] max-w-full items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.06] text-xs font-medium text-slate-200">
+          <Loader2 className="h-4 w-4 animate-spin text-indigo-400" />
+          <span>Signing in with Google...</span>
+        </div>
+      ) : (
+        <div
+          className="gsi-button-wrap flex h-[40px] w-fit max-w-full items-center justify-center overflow-hidden rounded-full bg-transparent"
+          style={{ colorScheme: "light" }}
+        >
           <GoogleLogin
             onSuccess={handleCredential}
             onError={() => toast.error("Google sign-in was cancelled or failed.")}
@@ -63,8 +66,8 @@ export default function GoogleAuthButton({
             width="320"
             text="continue_with"
           />
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -31,9 +31,9 @@ export const INFLUENCER_FAQS = [
   },
   {
     id: "inf-6",
-    question: "How do I verify my account with Google or Email?",
+    question: "How do I verify my creator account email?",
     answer:
-      "After registering or signing in with Google for the first time, simply click the one-time verification link sent to your inbox (valid for 30 minutes) — no 6-digit OTP needed.",
+      "After registering with your email and password, simply click the one-time verification link sent to your inbox (valid for 30 minutes) — no 6-digit OTP needed.",
   },
 ];
 

@@ -41,6 +41,27 @@ export default function VerifyEmailPage() {
         setVerifiedUser(data?.user || null);
         setState("success");
         toast.success("Email verified! Welcome to InfluencerBridge.");
+
+        const payload = {
+          type: "EMAIL_VERIFIED",
+          email: String(data?.user?.email || "").toLowerCase(),
+          user: data?.user || null,
+          at: Date.now(),
+        };
+        try {
+          if (typeof BroadcastChannel !== "undefined") {
+            const ch = new BroadcastChannel("ib_auth_channel");
+            ch.postMessage(payload);
+            ch.close();
+          }
+        } catch {
+          // Ignore BroadcastChannel errors
+        }
+        try {
+          localStorage.setItem("ib_email_verified_event", JSON.stringify(payload));
+        } catch {
+          // Ignore storage errors
+        }
       })
       .catch((err) => {
         setState("error");
