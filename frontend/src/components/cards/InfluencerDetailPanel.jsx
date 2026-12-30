@@ -153,17 +153,11 @@ export default function InfluencerDetailPanel({
       </div>
 
       {/* Key Metrics */}
-      <div className="grid grid-cols-3 gap-2.5 rounded-xl border border-border bg-background p-3">
+      <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-border bg-background p-3">
         <div>
           <p className="text-[11px] text-muted-foreground">Max Reach</p>
           <p className="text-base font-bold text-foreground tabular-nums">
             {formatFollowers(influencer.maxFollowers)}
-          </p>
-        </div>
-        <div>
-          <p className="text-[11px] text-muted-foreground">Starting Price</p>
-          <p className="text-base font-bold text-foreground tabular-nums">
-            {formatINR(influencer.startingPriceINR)}
           </p>
         </div>
         <div>

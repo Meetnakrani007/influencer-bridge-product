@@ -39,7 +39,6 @@ export default function InfluencerProfileEditPage() {
   const [avatarUrl, setAvatarUrl] = useState("");
   const [nichesInput, setNichesInput] = useState("");
   const [platforms, setPlatforms] = useState([]);
-  const [startingPriceINR, setStartingPriceINR] = useState("");
   const [promotionModes, setPromotionModes] = useState([]);
   const [city, setCity] = useState("");
   const [stateName, setStateName] = useState("");
@@ -70,7 +69,6 @@ export default function InfluencerProfileEditPage() {
             profileUrl: pl.profileUrl || "",
           }))
         );
-        setStartingPriceINR(String(p.startingPriceINR ?? 0));
         setPromotionModes(p.promotionModes || ["PHYSICAL_VISIT"]);
         setCity(p.location?.city || "");
         setStateName(p.location?.state || "");
@@ -144,7 +142,6 @@ export default function InfluencerProfileEditPage() {
             followers: Math.max(0, Number(p.followers || 0)),
             ...(p.profileUrl.trim() ? { profileUrl: p.profileUrl.trim() } : {}),
           })),
-        startingPriceINR: Math.max(0, Number(startingPriceINR || 0)),
         promotionModes,
         location: {
           city: city.trim().toLowerCase(),
@@ -324,7 +321,7 @@ export default function InfluencerProfileEditPage() {
       {/* Pricing, Modes & Cities */}
       <section className="space-y-4 rounded-2xl border border-border bg-card p-6">
         <h2 className="font-heading text-lg font-semibold text-foreground">
-          Pricing, Modes & Cities
+          Niches, Modes &amp; Cities
         </h2>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -334,17 +331,6 @@ export default function InfluencerProfileEditPage() {
               id="edit-niches"
               value={nichesInput}
               onChange={(e) => setNichesInput(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="edit-price">Starting Price (₹)</Label>
-            <Input
-              id="edit-price"
-              type="number"
-              min={0}
-              value={startingPriceINR}
-              onChange={(e) => setStartingPriceINR(e.target.value)}
-              className="tabular-nums"
             />
           </div>
           <div className="space-y-1.5">

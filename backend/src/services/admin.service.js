@@ -240,6 +240,7 @@ export async function updateInfluencerStatus(id, { isVerified, isActive }) {
           m.syncCreatorPublicChunk(profile),
           m.syncInfluencerPrivateChunks(profile._id),
         ]);
+        m.scheduleAdminVectorRefresh({ influencerId: profile._id });
       })
       .catch(() => {});
   }
@@ -418,8 +419,10 @@ export async function bulkImportInfluencers(fileBuffer) {
           await Promise.allSettled([
             m.syncCreatorPublicChunk(pid),
             m.syncInfluencerPrivateChunks(pid),
+            m.syncAdminHiddenLogChunk(pid),
           ]);
         }
+        m.scheduleAdminVectorRefresh({ refreshSnapshots: true });
       })
       .catch(() => {});
   }
@@ -605,6 +608,7 @@ export async function adminCreateInfluencer(payload) {
         m.syncCreatorPublicChunk(createdProfile._id),
         m.syncInfluencerPrivateChunks(createdProfile._id),
       ]);
+      m.scheduleAdminVectorRefresh({ influencerId: createdProfile._id });
     })
     .catch(() => {});
 

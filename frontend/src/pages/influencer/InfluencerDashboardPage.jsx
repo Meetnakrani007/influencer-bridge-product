@@ -161,12 +161,11 @@ export default function InfluencerDashboardPage() {
 
         <div className="rounded-2xl border border-border bg-card p-5 space-y-1">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>Reach / Starting</span>
+            <span>Max Reach</span>
             <Users className="h-4 w-4 text-violet-400" />
           </div>
           <p className="font-heading text-xl font-bold text-foreground tabular-nums pt-0.5">
-            {formatFollowers(profile?.maxFollowers)} •{" "}
-            {formatINR(profile?.startingPriceINR)}
+            {formatFollowers(profile?.maxFollowers)}
           </p>
         </div>
       </div>

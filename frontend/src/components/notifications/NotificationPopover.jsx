@@ -26,12 +26,25 @@ export default function NotificationPopover() {
   const [markingAll, setMarkingAll] = useState(false);
   const containerRef = useRef(null);
 
+  const clearOnOpenRef = useRef(false);
+
   const fetchNotifications = useCallback(async () => {
     setLoading(true);
+    const shouldClear = clearOnOpenRef.current;
+    clearOnOpenRef.current = false;
     try {
       const data = await notificationService.list({ page: 1, limit: 20 });
       setItems(data?.items || []);
-      if (typeof data?.unreadCount === "number") {
+      if (shouldClear) {
+        setUnreadNotificationCount(0);
+        try {
+          await notificationService.markAllRead();
+        } catch {
+          if (typeof data?.unreadCount === "number") {
+            setUnreadNotificationCount(data.unreadCount);
+          }
+        }
+      } else if (typeof data?.unreadCount === "number") {
         setUnreadNotificationCount(data.unreadCount);
       }
     } catch {
@@ -136,7 +149,14 @@ export default function NotificationPopover() {
     <div ref={containerRef} className="relative">
       <button
         type="button"
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={() => {
+          const nextOpen = !open;
+          if (nextOpen && unreadNotificationCount > 0) {
+            clearOnOpenRef.current = true;
+            setUnreadNotificationCount(0);
+          }
+          setOpen(nextOpen);
+        }}
         aria-label="Notifications"
         aria-expanded={open}
         aria-haspopup="true"

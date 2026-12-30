@@ -3,15 +3,21 @@ import * as vectorStore from "../services/vectorStore.service.js";
 
 export async function retrieveBotContextController(req, res, next) {
   try {
-    const data = await vectorStore.retrieveRoleScopedContext({
+    const result = await vectorStore.retrieveRoleScopedContext({
       user: req.user,
       query: req.body.query,
       topK: req.body.topK,
       monthKey: req.body.monthKey,
     });
+    const {
+      _candidatesInternal,
+      _isExpiredInfluencer,
+      _constraints,
+      ...publicData
+    } = result;
     return res.status(HTTP_STATUS.OK).json({
       success: true,
-      data,
+      data: publicData,
     });
   } catch (err) {
     return next(err);
@@ -25,6 +31,7 @@ export async function queryBotController(req, res, next) {
       query: req.body.query,
       topK: req.body.topK,
       monthKey: req.body.monthKey,
+      history: req.body.history,
     });
     return res.status(HTTP_STATUS.OK).json({
       success: true,

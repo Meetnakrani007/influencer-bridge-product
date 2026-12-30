@@ -19,7 +19,6 @@ const DEFAULT_FILTERS = {
   city: "",
   niche: "",
   promotionMode: "",
-  maxPriceINR: "",
   minFollowers: "",
   verifiedOnly: "",
   fastRespondersOnly: "",
@@ -37,7 +36,6 @@ export default function DiscoverPage() {
       city: searchParams.get("city") || "",
       niche: searchParams.get("niche") || "",
       promotionMode: searchParams.get("promotionMode") || "",
-      maxPriceINR: searchParams.get("maxPriceINR") || "",
       minFollowers: searchParams.get("minFollowers") || "",
       verifiedOnly: searchParams.get("verifiedOnly") || "",
       fastRespondersOnly: searchParams.get("fastRespondersOnly") || "",
@@ -309,7 +307,7 @@ export default function DiscoverPage() {
                   className="mt-4"
                   onClick={handleClearFilters}
                 >
-                  Reset & Browse All Creators
+                  Reset Filters
                 </Button>
               </div>
             ) : (

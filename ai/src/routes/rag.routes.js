@@ -5,6 +5,7 @@ import {
   getHealth,
   previewEmbedding,
   ragSearch,
+  ragSynthesize,
 } from "../controllers/rag.controller.js";
 
 const router = Router();
@@ -22,5 +23,6 @@ router.get(
   getEmbeddingStats
 );
 router.post("/internal/rag/search", requireInternalAuth, ragSearch);
+router.post("/internal/rag/synthesize", requireInternalAuth, ragSynthesize);
 
 export default router;

@@ -1,9 +1,13 @@
 import { Navigate, useLocation } from "react-router-dom";
-import { useAuth } from "@/context/AuthContext";
+import { getHomePathForUser, useAuth } from "@/context/AuthContext";
 import { Skeleton } from "@/components/ui/skeleton";
 
-export default function RoleRoute({ allowedRoles = [], children }) {
-  const { user, isAuthenticated, loading } = useAuth();
+export default function RoleRoute({
+  allowedRoles = [],
+  allowExpiredSubscription = false,
+  children,
+}) {
+  const { user, isAuthenticated, isSubscriptionLocked, loading } = useAuth();
   const location = useLocation();
 
   if (loading) {
@@ -19,14 +23,23 @@ export default function RoleRoute({ allowedRoles = [], children }) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
+  if (user?.isEmailVerified === false) {
+    const emailParam = user?.email
+      ? `?email=${encodeURIComponent(user.email)}`
+      : "";
+    return <Navigate to={`/verify-email-sent${emailParam}`} replace />;
+  }
+
   if (allowedRoles.length > 0 && !allowedRoles.includes(user?.role)) {
-    const fallback =
-      user?.role === "ADMIN"
-        ? "/admin"
-        : user?.role === "INFLUENCER"
-        ? "/influencer/dashboard"
-        : "/";
-    return <Navigate to={fallback} replace />;
+    return <Navigate to={getHomePathForUser(user)} replace />;
+  }
+
+  if (
+    !allowExpiredSubscription &&
+    user?.role === "INFLUENCER" &&
+    isSubscriptionLocked
+  ) {
+    return <Navigate to="/subscription/activate" replace />;
   }
 
   return children;

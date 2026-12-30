@@ -24,7 +24,7 @@ export default function InfluencerRegisterPlaceholder() {
       <div className="rounded-2xl border border-border bg-card p-6 shadow-xl shadow-black/10 sm:p-8 space-y-6">
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="ai">Phase 7 Preview</Badge>
-          <Badge variant="success">One-time ₹999</Badge>
+          <Badge variant="success">₹999 / month</Badge>
         </div>
 
         <div className="space-y-2">

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useTheme } from "@/context/ThemeContext";
 import { cn } from "@/lib/utils";
 
 /**
@@ -13,7 +12,6 @@ export default function AuthModeToggle({
   linkState,
   className,
 }) {
-  const { isDark } = useTheme();
   const navigate = useNavigate();
   const [visualActive, setVisualActive] = useState(active);
   const timerRef = useRef(null);
@@ -38,29 +36,20 @@ export default function AuthModeToggle({
     }, 180);
   };
 
-  const pillStyle = isDark
-    ? {
-        background:
-          "linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.04) 100%)",
-        borderColor: "rgba(255, 255, 255, 0.2)",
-        boxShadow:
-          "0 4px 14px rgba(99, 102, 241, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.28)",
-      }
-    : {
-        background: "#FFFFFF",
-        borderColor: "rgba(203, 213, 225, 0.9)",
-        boxShadow: "0 1px 3px rgba(15, 23, 42, 0.08)",
-      };
+  const pillStyle = {
+    background:
+      "linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.04) 100%)",
+    borderColor: "rgba(255, 255, 255, 0.2)",
+    boxShadow:
+      "0 4px 14px rgba(99, 102, 241, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.28)",
+  };
 
   return (
     <div
       role="tablist"
       aria-label="Authentication mode"
       className={cn(
-        "relative isolate grid w-full grid-cols-2 rounded-full border p-1",
-        isDark
-          ? "border-white/10 bg-white/[0.04] shadow-[inset_0_1px_3px_rgba(0,0,0,0.45)]"
-          : "border-slate-200 bg-slate-100 shadow-[inset_0_1px_2px_rgba(15,23,42,0.06)]",
+        "relative isolate grid w-full grid-cols-2 rounded-full border border-white/10 bg-white/[0.04] p-1 shadow-[inset_0_1px_3px_rgba(0,0,0,0.45)]",
         className
       )}
     >
@@ -82,12 +71,8 @@ export default function AuthModeToggle({
         className={cn(
           "relative z-10 h-9 rounded-full text-xs transition-colors duration-200 sm:text-sm",
           visualActive === "login"
-            ? isDark
-              ? "font-medium text-white"
-              : "font-medium text-slate-900"
-            : isDark
-            ? "font-normal text-slate-400 hover:text-slate-200"
-            : "font-normal text-slate-500 hover:text-slate-800"
+            ? "font-medium text-white"
+            : "font-normal text-slate-400 hover:text-slate-200"
         )}
       >
         Sign In
@@ -101,12 +86,8 @@ export default function AuthModeToggle({
         className={cn(
           "relative z-10 h-9 rounded-full text-xs transition-colors duration-200 sm:text-sm",
           visualActive === "register"
-            ? isDark
-              ? "font-medium text-white"
-              : "font-medium text-slate-900"
-            : isDark
-            ? "font-normal text-slate-400 hover:text-slate-200"
-            : "font-normal text-slate-500 hover:text-slate-800"
+            ? "font-medium text-white"
+            : "font-normal text-slate-400 hover:text-slate-200"
         )}
       >
         Create Account

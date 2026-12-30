@@ -15,7 +15,8 @@ import {
   ShieldCheck,
   Trash2,
 } from "lucide-react";
-import { useAuth } from "@/context/AuthContext";
+import { getHomePathForUser, useAuth } from "@/context/AuthContext";
+import GoogleAuthButton from "@/components/auth/GoogleAuthButton";
 import { paymentService } from "@/services/payment.service";
 import { loadRazorpay } from "@/utils/loadRazorpay";
 import { getApiErrorMessage } from "@/utils/formatters";
@@ -36,9 +37,17 @@ import {
 
 const STEPS = [
   { num: 1, title: "Account & Bio" },
-  { num: 2, title: "Social & Pricing" },
-  { num: 3, title: "Location & ₹999 Pay" },
+  { num: 2, title: "Social & Niches" },
+  { num: 3, title: "Location & ₹999/mo" },
 ];
+
+function RequiredStar() {
+  return (
+    <span className="ml-1 text-red-500" aria-hidden="true">
+      *
+    </span>
+  );
+}
 
 const PLATFORM_OPTIONS = [
   { value: "instagram", label: "Instagram" },
@@ -72,10 +81,9 @@ export default function InfluencerRegisterPage() {
   const [displayName, setDisplayName] = useState("");
   const [bio, setBio] = useState("");
 
-  // Step 2: Social Reach & Pricing
+  // Step 2: Social Reach & Niches
   const [platforms, setPlatforms] = useState([{ ...EMPTY_PLATFORM }]);
   const [nichesInput, setNichesInput] = useState("");
-  const [startingPriceINR, setStartingPriceINR] = useState("");
   const [promotionModes, setPromotionModes] = useState(["PHYSICAL_VISIT", "ONLINE"]);
   const [chatMode, setChatMode] = useState("AFTER_ACCEPT");
 
@@ -198,7 +206,6 @@ export default function InfluencerRegisterPage() {
           serviceableCities,
         },
         promotionModes,
-        startingPriceINR: Math.max(0, Number(startingPriceINR || 0)),
         chatSettings: { mode: chatMode },
         contact: {
           whatsappNumber: whatsappNumber.trim() || null,
@@ -246,7 +253,7 @@ export default function InfluencerRegisterPage() {
         amount: orderData.amount,
         currency: orderData.currency || "INR",
         name: "InfluencerBridge",
-        description: "One-Time ₹999 Verified Creator Listing",
+        description: "Monthly ₹999 Verified Creator Listing (30 Days)",
         order_id: orderData.orderId,
         prefill: {
           name: name.trim(),
@@ -343,16 +350,45 @@ export default function InfluencerRegisterPage() {
           </Link>
         </div>
         <div>
-          <Badge variant="success">One-time ₹999 Verified Listing</Badge>
+          <Badge variant="success">₹999 / month Verified Listing</Badge>
         </div>
         <h1 className="font-heading text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
           Join as a Verified Creator
         </h1>
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          Unpaid profiles are never published — activate once with Razorpay and
-          keep 100% of every brand deal.
+          30-day verified listing pass with 0% commission on brand deals.
+          Profiles auto-pause if not renewed.
+        </p>
+        <p className="text-xs text-slate-400">
+          <span className="text-red-500">*</span> Required fields
         </p>
       </div>
+
+      {step === 1 && (
+        <div className="space-y-3">
+          <GoogleAuthButton
+            role="influencer"
+            onSuccess={(u) => {
+              toast.success("Signed in with Google!");
+              navigate(getHomePathForUser(u), { replace: true });
+            }}
+            onNeedsVerification={(res) => {
+              toast.success("Click the verification link sent to your email.");
+              navigate(
+                `/verify-email-sent?email=${encodeURIComponent(
+                  res?.user?.email || email.trim()
+                )}`,
+                { replace: true }
+              );
+            }}
+          />
+          <div className="flex items-center gap-3 text-[11px] uppercase tracking-wider text-slate-400">
+            <span className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
+            <span>or continue with</span>
+            <span className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
+          </div>
+        </div>
+      )}
 
       {/* Progress Stepper */}
       <div className="grid grid-cols-3 gap-2">
@@ -410,7 +446,8 @@ export default function InfluencerRegisterPage() {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="inf-name" className="text-xs font-medium">
-                    Full Name *
+                    Full Name
+                    <RequiredStar />
                   </Label>
                   <Input
                     id="inf-name"
@@ -422,7 +459,8 @@ export default function InfluencerRegisterPage() {
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="inf-display" className="text-xs font-medium">
-                    Creator Display Name *
+                    Creator Display Name
+                    <RequiredStar />
                   </Label>
                   <Input
                     id="inf-display"
@@ -437,7 +475,8 @@ export default function InfluencerRegisterPage() {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="inf-email" className="text-xs font-medium">
-                    Account Email *
+                    Account Email
+                    <RequiredStar />
                   </Label>
                   <Input
                     id="inf-email"
@@ -450,7 +489,8 @@ export default function InfluencerRegisterPage() {
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="inf-phone" className="text-xs font-medium">
-                    Phone Number *
+                    Phone Number
+                    <RequiredStar />
                   </Label>
                   <PhoneInput
                     id="inf-phone"
@@ -464,7 +504,8 @@ export default function InfluencerRegisterPage() {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="inf-pw" className="text-xs font-medium">
-                    Password (min 8 chars) *
+                    Password (min 8 chars)
+                    <RequiredStar />
                   </Label>
                   <div className="relative">
                     <Input
@@ -492,7 +533,8 @@ export default function InfluencerRegisterPage() {
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="inf-cpw" className="text-xs font-medium">
-                    Confirm Password *
+                    Confirm Password
+                    <RequiredStar />
                   </Label>
                   <Input
                     id="inf-cpw"
@@ -507,7 +549,8 @@ export default function InfluencerRegisterPage() {
 
               <div className="space-y-1.5">
                 <Label htmlFor="inf-bio" className="text-xs font-medium">
-                  Creator Bio (min 10 chars) *
+                  Creator Bio (min 10 chars)
+                  <RequiredStar />
                 </Label>
                 <Textarea
                   id="inf-bio"
@@ -528,7 +571,7 @@ export default function InfluencerRegisterPage() {
                   Already registered? Sign In
                 </Link>
                 <Button type="button" variant="primary" onClick={handleNext}>
-                  Next: Social & Pricing
+                  Next: Social &amp; Niches
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </div>
@@ -546,7 +589,10 @@ export default function InfluencerRegisterPage() {
             >
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <Label className="text-xs font-semibold">Social Platforms *</Label>
+                  <Label className="text-xs font-semibold">
+                    Social Platforms (Handle &amp; Followers)
+                    <RequiredStar />
+                  </Label>
                   <Button
                     type="button"
                     variant="outline"
@@ -630,37 +676,25 @@ export default function InfluencerRegisterPage() {
                 ))}
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="inf-niches" className="text-xs font-medium">
-                    Niches (comma-separated) *
-                  </Label>
-                  <Input
-                    id="inf-niches"
-                    value={nichesInput}
-                    onChange={(e) => setNichesInput(e.target.value)}
-                    placeholder="fashion, jewelry, bridal"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="inf-price" className="text-xs font-medium">
-                    Starting Price (₹ INR)
-                  </Label>
-                  <Input
-                    id="inf-price"
-                    type="number"
-                    min={0}
-                    value={startingPriceINR}
-                    onChange={(e) => setStartingPriceINR(e.target.value)}
-                    placeholder="e.g., 5000"
-                    className="tabular-nums"
-                  />
-                </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="inf-niches" className="text-xs font-medium">
+                  Category / Niches (comma-separated)
+                  <RequiredStar />
+                </Label>
+                <Input
+                  id="inf-niches"
+                  value={nichesInput}
+                  onChange={(e) => setNichesInput(e.target.value)}
+                  placeholder="fashion, jewelry, bridal"
+                />
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
-                  <Label className="text-xs font-medium">Promotion Modes *</Label>
+                  <Label className="text-xs font-medium">
+                    Promotion Modes
+                    <RequiredStar />
+                  </Label>
                   <div className="flex flex-wrap gap-2">
                     {[
                       { value: "PHYSICAL_VISIT", label: "Physical Visit" },
@@ -735,7 +769,8 @@ export default function InfluencerRegisterPage() {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="inf-city" className="text-xs font-medium">
-                    Primary City *
+                    Primary City
+                    <RequiredStar />
                   </Label>
                   <Input
                     id="inf-city"
@@ -747,7 +782,8 @@ export default function InfluencerRegisterPage() {
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="inf-state" className="text-xs font-medium">
-                    State *
+                    State
+                    <RequiredStar />
                   </Label>
                   <Input
                     id="inf-state"
@@ -775,6 +811,7 @@ export default function InfluencerRegisterPage() {
                 <div className="space-y-0.5">
                   <h3 className="text-xs font-semibold text-foreground">
                     Direct Reachout Channels (Add at least 1)
+                    <RequiredStar />
                   </h3>
                   <p className="text-[11px] text-muted-foreground">
                     Only channels you add appear on your profile.
@@ -826,10 +863,10 @@ export default function InfluencerRegisterPage() {
               <div className="space-y-2 rounded-xl border border-emerald-500/25 bg-emerald-500/8 p-4">
                 <div className="flex items-center justify-between text-sm">
                   <span className="font-semibold text-foreground">
-                    One-Time Verified Creator Listing
+                    Monthly Verified Creator Listing (30 Days)
                   </span>
                   <span className="font-heading text-xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
-                    ₹999
+                    ₹999 / mo
                   </span>
                 </div>
                 <p className="flex items-center gap-1.5 text-xs text-muted-foreground">

@@ -42,7 +42,7 @@ export default function TermsPage() {
             </h2>
             <p>
               Business accounts are free. Public creator self-registration requires
-              a one-time ₹999 verified listing fee processed securely through
+              a monthly ₹999 verified listing subscription processed securely through
               Razorpay. You agree to provide accurate identity, reach, pricing, and
               contact details.
             </p>

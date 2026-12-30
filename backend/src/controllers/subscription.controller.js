@@ -118,3 +118,19 @@ export async function subscriptionSweepController(_req, res, next) {
     return next(err);
   }
 }
+
+export async function subscriptionWebhookController(req, res, next) {
+  try {
+    const signature = req.headers["x-razorpay-signature"];
+    const result = await subscriptionService.handleSubscriptionWebhook(
+      req.body,
+      signature
+    );
+    return res.status(HTTP_STATUS.OK).json({
+      success: true,
+      data: result,
+    });
+  } catch (err) {
+    return next(err);
+  }
+}

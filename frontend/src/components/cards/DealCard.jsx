@@ -64,6 +64,36 @@ const STATUS_PILL_MAP = {
     dot: "bg-slate-400",
     defaultLabel: "Closed",
   },
+  CLOSED: {
+    pill: "border-slate-400/25 bg-slate-500/12 text-slate-600 dark:text-slate-300",
+    dot: "bg-slate-400",
+    defaultLabel: "Closed",
+  },
+  NO_LONGER_INTERESTED: {
+    pill: "border-rose-500/25 bg-rose-500/12 text-rose-700 dark:text-rose-300",
+    dot: "bg-rose-500 dark:bg-rose-400",
+    defaultLabel: "No Longer Interested",
+  },
+  NOT_AVAILABLE: {
+    pill: "border-rose-500/25 bg-rose-500/12 text-rose-700 dark:text-rose-300",
+    dot: "bg-rose-500 dark:bg-rose-400",
+    defaultLabel: "Not Available",
+  },
+  BOOKED: {
+    pill: "border-emerald-500/25 bg-emerald-500/12 text-emerald-700 dark:text-emerald-400",
+    dot: "bg-emerald-500 dark:bg-emerald-400",
+    defaultLabel: "Booked",
+  },
+  IN_TALKS: {
+    pill: "border-indigo-500/25 bg-indigo-500/12 text-indigo-700 dark:text-indigo-300",
+    dot: "bg-indigo-500 dark:bg-indigo-400",
+    defaultLabel: "In Talks",
+  },
+  QUOTE_RECEIVED: {
+    pill: "border-indigo-500/25 bg-indigo-500/12 text-indigo-700 dark:text-indigo-300",
+    dot: "bg-indigo-500 dark:bg-indigo-400",
+    defaultLabel: "Quote Received",
+  },
 };
 
 export function formatTime12Hour(rawTime) {

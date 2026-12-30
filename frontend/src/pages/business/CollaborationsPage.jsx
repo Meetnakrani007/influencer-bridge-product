@@ -41,32 +41,95 @@ import DealCard, {
 import PrivateStatusModal from "@/components/chat/PrivateStatusModal";
 import { FadeUp } from "@/components/common/MotionPrimitives";
 
-const VALID_TABS = new Set(["REQUESTED", "ACTIVE", "COMPLETED"]);
+const VALID_TABS = new Set(["REQUESTED", "ACTIVE", "COMPLETED", "CLOSED"]);
 
 function resolveTabFromParam(rawParam) {
   const upper = String(rawParam || "").toUpperCase();
-  if (upper === "ARCHIVED") return "ACTIVE";
+  if (upper === "ARCHIVED" || upper === "DECLINED") return "CLOSED";
   return VALID_TABS.has(upper) ? upper : "REQUESTED";
 }
 
-function isCompletedOrClosed(req) {
-  const status = String(req?.status || "").toUpperCase();
-  const sharedStatus = String(req?.sharedStatus || "").toUpperCase();
+function getEffectiveCollabStatus(collab) {
   const privateStatus = String(
-    req?.userPrivateStatus || req?.privateStatus || ""
-  ).toUpperCase();
+    collab?.userPrivateStatus || collab?.privateStatus || ""
+  )
+    .trim()
+    .toUpperCase();
+  const serverStatus = String(collab?.status || "").trim().toUpperCase();
+  const sharedStatus = String(collab?.sharedStatus || "").trim().toUpperCase();
+  const isConvClosed =
+    collab?.conversation?.isClosed === true ||
+    collab?.conversation?.status === "CLOSED" ||
+    collab?.conversationIsClosed === true;
 
-  return (
-    status === "COMPLETED" ||
-    status === "REJECTED" ||
-    status === "DECLINED" ||
-    status === "ARCHIVED" ||
-    sharedStatus === "COMPLETED" ||
-    privateStatus === "COMPLETED" ||
-    req?.conversation?.isClosed === true ||
-    req?.conversation?.status === "CLOSED" ||
-    req?.conversationIsClosed === true
-  );
+  if (privateStatus && privateStatus !== "NONE") {
+    if (
+      ["NO_LONGER_INTERESTED", "NOT_AVAILABLE", "DECLINED", "REJECTED", "CLOSED"].includes(
+        privateStatus
+      )
+    ) {
+      return {
+        key: privateStatus,
+        label: USER_PRIVATE_STATUS_LABELS[privateStatus] || "Closed",
+        tab: "CLOSED",
+      };
+    }
+    if (privateStatus === "COMPLETED") {
+      return {
+        key: "COMPLETED",
+        label: "Completed",
+        tab: "COMPLETED",
+      };
+    }
+    if (
+      ["IN_TALKS", "QUOTE_RECEIVED", "BOOKED", "ACTIVE", "IN_DISCUSSION"].includes(
+        privateStatus
+      )
+    ) {
+      return {
+        key: privateStatus,
+        label:
+          USER_PRIVATE_STATUS_LABELS[privateStatus] ||
+          COLLAB_STATUS_META[privateStatus]?.label ||
+          "Active",
+        tab: "ACTIVE",
+      };
+    }
+  }
+
+  if (serverStatus === "COMPLETED" || sharedStatus === "COMPLETED") {
+    return {
+      key: "COMPLETED",
+      label: "Completed",
+      tab: "COMPLETED",
+    };
+  }
+  if (["DECLINED", "REJECTED", "ARCHIVED"].includes(serverStatus)) {
+    return {
+      key: serverStatus,
+      label: COLLAB_STATUS_META[serverStatus]?.label || "Declined",
+      tab: "CLOSED",
+    };
+  }
+  if (isConvClosed) {
+    return {
+      key: "COMPLETED",
+      label: "Completed",
+      tab: "COMPLETED",
+    };
+  }
+  if (["IN_DISCUSSION", "ACCEPTED"].includes(serverStatus)) {
+    return {
+      key: serverStatus,
+      label: COLLAB_STATUS_META[serverStatus]?.label || serverStatus,
+      tab: "ACTIVE",
+    };
+  }
+  return {
+    key: serverStatus || "REQUESTED",
+    label: COLLAB_STATUS_META[serverStatus]?.label || "Requested",
+    tab: "REQUESTED",
+  };
 }
 
 function deduplicateById(items) {
@@ -234,45 +297,51 @@ export default function CollaborationsPage() {
     );
   };
 
-  const { requestedList, activeList, completedList, tabCounts } = useMemo(() => {
-    const unique = deduplicateById(requests).filter((req) => {
-      const st = String(req?.status || "").toUpperCase();
-      if (
-        ["IN_DISCUSSION", "ACCEPTED", "COMPLETED", "DECLINED", "REJECTED"].includes(
-          st
-        ) &&
-        req?.canOpenChat === false
-      ) {
-        return false;
-      }
-      return true;
-    });
-    const requested = [];
-    const active = [];
-    const completed = [];
+  const { requestedList, activeList, completedList, closedList, tabCounts } =
+    useMemo(() => {
+      const unique = deduplicateById(requests).filter((req) => {
+        const st = String(req?.status || "").toUpperCase();
+        if (
+          ["IN_DISCUSSION", "ACCEPTED", "COMPLETED", "DECLINED", "REJECTED"].includes(
+            st
+          ) &&
+          req?.canOpenChat === false
+        ) {
+          return false;
+        }
+        return true;
+      });
+      const requested = [];
+      const active = [];
+      const completed = [];
+      const closed = [];
 
-    for (const req of unique) {
-      const status = String(req?.status || "").toUpperCase();
-      if (isCompletedOrClosed(req)) {
-        completed.push(req);
-      } else if (["IN_DISCUSSION", "ACCEPTED"].includes(status)) {
-        active.push(req);
-      } else if (["REQUESTED", "VIEWED"].includes(status)) {
-        requested.push(req);
+      for (const req of unique) {
+        const eff = getEffectiveCollabStatus(req);
+        if (eff.tab === "CLOSED") {
+          closed.push(req);
+        } else if (eff.tab === "COMPLETED") {
+          completed.push(req);
+        } else if (eff.tab === "ACTIVE") {
+          active.push(req);
+        } else {
+          requested.push(req);
+        }
       }
-    }
 
-    return {
-      requestedList: requested,
-      activeList: active,
-      completedList: completed,
-      tabCounts: {
-        requested: requested.length,
-        active: active.length,
-        completed: completed.length,
-      },
-    };
-  }, [requests]);
+      return {
+        requestedList: requested,
+        activeList: active,
+        completedList: completed,
+        closedList: closed,
+        tabCounts: {
+          requested: requested.length,
+          active: active.length,
+          completed: completed.length,
+          closed: closed.length,
+        },
+      };
+    }, [requests]);
 
   const renderRequestList = (list, bucket, emptyText) => {
     if (loading) {
@@ -313,8 +382,7 @@ export default function CollaborationsPage() {
           ]
             .filter(Boolean)
             .join(" • ");
-          const statusLabel =
-            COLLAB_STATUS_META[req.status]?.label || req.status;
+          const effectiveStatus = getEffectiveCollabStatus(req);
           const privateLabel = req.userPrivateStatus
             ? USER_PRIVATE_STATUS_LABELS[req.userPrivateStatus] ||
               req.userPrivateStatus
@@ -404,8 +472,8 @@ export default function CollaborationsPage() {
               avatarName={creatorName}
               avatarUrl={inf.avatarUrl}
               avatarLinkTo={inf._id ? `/creators/${inf._id}` : undefined}
-              status={req.status}
-              statusLabel={statusLabel}
+              status={effectiveStatus.key}
+              statusLabel={effectiveStatus.label}
               budgetINR={req.budgetINR}
               promotionMode={req.promotionMode}
               targetDate={req.targetDate}
@@ -453,6 +521,9 @@ export default function CollaborationsPage() {
           <TabsTrigger value="COMPLETED" className="rounded-lg px-3 py-1.5 text-xs">
             Completed ({tabCounts.completed})
           </TabsTrigger>
+          <TabsTrigger value="CLOSED" className="rounded-lg px-3 py-1.5 text-xs">
+            Closed / Not Interested ({tabCounts.closed})
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="REQUESTED">
@@ -475,7 +546,15 @@ export default function CollaborationsPage() {
           {renderRequestList(
             completedList,
             "COMPLETED",
-            "No completed or closed collaborations yet."
+            "No completed collaborations yet."
+          )}
+        </TabsContent>
+
+        <TabsContent value="CLOSED">
+          {renderRequestList(
+            closedList,
+            "CLOSED",
+            "No declined or closed collaborations."
           )}
         </TabsContent>
       </Tabs>

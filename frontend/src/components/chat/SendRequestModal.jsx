@@ -64,9 +64,17 @@ export default function SendRequestModal({ open, onOpenChange, influencer }) {
       toast.error("Please describe your campaign brief (at least 10 characters).");
       return;
     }
-    if (targetDate && targetDate < getTodayLocalYYYYMMDD()) {
-      toast.error("Target date cannot be in the past.");
-      return;
+    if (targetDate) {
+      const dateMatch = targetDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      const yearNum = dateMatch ? Number(dateMatch[1]) : 0;
+      if (!dateMatch || yearNum < 2020 || yearNum > 2099) {
+        toast.error("Please choose a valid target date with a 4-digit year (up to 2099).");
+        return;
+      }
+      if (targetDate < getTodayLocalYYYYMMDD()) {
+        toast.error("Target date cannot be in the past.");
+        return;
+      }
     }
 
     setSubmitting(true);
@@ -239,8 +247,17 @@ export default function SendRequestModal({ open, onOpenChange, influencer }) {
                   id="req-date"
                   type="date"
                   min={todayStr}
+                  max="2099-12-31"
                   value={targetDate}
-                  onChange={(e) => setTargetDate(e.target.value)}
+                  onChange={(e) => {
+                    const nextVal = e.target.value;
+                    if (!nextVal || /^\d{0,4}-\d{2}-\d{2}$/.test(nextVal)) {
+                      const yearPart = nextVal ? Number(nextVal.split("-")[0]) : 0;
+                      if (!nextVal || yearPart <= 2099) {
+                        setTargetDate(nextVal);
+                      }
+                    }
+                  }}
                 />
               </div>
 

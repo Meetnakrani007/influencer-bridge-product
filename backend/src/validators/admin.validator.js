@@ -84,7 +84,6 @@ export const adminDashboardCreatorsQuerySchema = z.object({
       .regex(/^\d{4}-\d{2}$/, "month must be YYYY-MM")
       .optional(),
     status: z.enum(["active", "expired", "pending_payment"]).optional(),
-    flaggedOnly: booleanQueryParam,
     priceReviewOnly: booleanQueryParam,
     search: z.string().trim().max(120).optional(),
     sortBy: z

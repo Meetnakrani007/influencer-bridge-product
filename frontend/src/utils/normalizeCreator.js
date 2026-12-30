@@ -115,7 +115,6 @@ export function normalizeCreator(raw) {
     state,
     serviceableCities,
     promotionModes,
-    startingPriceINR: Number(doc.startingPriceINR || 0),
     contact,
     chatSettings: { mode: chatUnlockMode },
     chatUnlockMode,
@@ -123,6 +122,10 @@ export function normalizeCreator(raw) {
       ...(doc.responseStats || {}),
       avgResponseHours,
       typicalResponseLabel,
+    },
+    ratingStats: {
+      average: Number(doc.ratingStats?.average || 0),
+      count: Number(doc.ratingStats?.count || 0),
     },
     typicalResponseLabel,
     isVerified: Boolean(doc.isVerified),

@@ -53,7 +53,6 @@ export default function AdminDirectAddModal({ open, onOpenChange, onCreated }) {
   const [city, setCity] = useState("");
   const [stateName, setStateName] = useState("");
   const [serviceableInput, setServiceableInput] = useState("");
-  const [startingPriceINR, setStartingPriceINR] = useState("");
   const [promotionModes, setPromotionModes] = useState(["PHYSICAL_VISIT", "ONLINE"]);
   const [whatsappNumber, setWhatsappNumber] = useState("");
   const [businessEmail, setBusinessEmail] = useState("");
@@ -73,7 +72,6 @@ export default function AdminDirectAddModal({ open, onOpenChange, onCreated }) {
     setCity("");
     setStateName("");
     setServiceableInput("");
-    setStartingPriceINR("");
     setPromotionModes(["PHYSICAL_VISIT", "ONLINE"]);
     setWhatsappNumber("");
     setBusinessEmail("");
@@ -129,7 +127,6 @@ export default function AdminDirectAddModal({ open, onOpenChange, onCreated }) {
           serviceableCities,
         },
         promotionModes: promotionModes.length > 0 ? promotionModes : ["ONLINE"],
-        startingPriceINR: Math.max(0, Number(startingPriceINR || 0)),
         contact: {
           whatsappNumber: whatsappNumber.trim() || null,
           businessEmail: businessEmail.trim() || null,
@@ -292,7 +289,7 @@ export default function AdminDirectAddModal({ open, onOpenChange, onCreated }) {
               />
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Input
                 placeholder="City *"
                 value={city}
@@ -304,13 +301,6 @@ export default function AdminDirectAddModal({ open, onOpenChange, onCreated }) {
                 value={stateName}
                 onChange={(e) => setStateName(e.target.value)}
                 required
-              />
-              <Input
-                type="number"
-                min={0}
-                placeholder="Starting ₹"
-                value={startingPriceINR}
-                onChange={(e) => setStartingPriceINR(e.target.value)}
               />
             </div>
 

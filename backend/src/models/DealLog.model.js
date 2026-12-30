@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 
-// Minimal deal log: name + basic details only. Edit-only once created (no delete allowed).
+// Private creator notepad — completely decoupled from Admin analytics & pricing.
 const dealLogSchema = new mongoose.Schema(
   {
     influencerId: {
@@ -15,15 +15,21 @@ const dealLogSchema = new mongoose.Schema(
       trim: true,
       maxlength: 120,
     },
+    notes: {
+      type: String,
+      trim: true,
+      maxlength: 2000,
+      default: "",
+    },
     dealAmount: {
       type: Number,
-      required: true,
+      default: 0,
       min: 0,
     },
     deliverableType: {
       type: String,
       enum: ["reel", "story", "post", "youtube", "package", "other"],
-      default: "reel",
+      default: "other",
     },
     completedAt: {
       type: Date,
@@ -36,13 +42,13 @@ const dealLogSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["completed", "cancelled"],
-      default: "completed",
+      enum: ["note", "completed", "cancelled"],
+      default: "note",
     },
   },
   {
     versionKey: false,
-    timestamps: { createdAt: false, updatedAt: true },
+    timestamps: { createdAt: true, updatedAt: true },
   }
 );
 

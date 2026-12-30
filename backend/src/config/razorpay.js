@@ -1,19 +1,26 @@
 import Razorpay from "razorpay";
 import { env } from "./env.js";
 
-const hasRealKeys =
-  env.RAZORPAY_KEY_ID &&
-  env.RAZORPAY_KEY_SECRET &&
-  !env.RAZORPAY_KEY_ID.includes("placeholder") &&
-  !env.RAZORPAY_KEY_SECRET.includes("placeholder");
-
-if (!hasRealKeys) {
-  console.warn(
-    "[Razorpay] RAZORPAY_KEY_ID or RAZORPAY_KEY_SECRET is missing or a placeholder. Order creation will fail until real keys are set."
+function isRealValue(val) {
+  const clean = String(val || "").trim();
+  return (
+    clean.length > 0 &&
+    !/(placeholder|your_|dummy|replace_me|changeme)/i.test(clean)
   );
 }
 
-export const razorpayClient = new Razorpay({
-  key_id: env.RAZORPAY_KEY_ID,
-  key_secret: env.RAZORPAY_KEY_SECRET,
-});
+export const hasRealRazorpayKeys =
+  isRealValue(env.RAZORPAY_KEY_ID) && isRealValue(env.RAZORPAY_KEY_SECRET);
+
+if (!hasRealRazorpayKeys) {
+  console.warn(
+    "[Razorpay] RAZORPAY_KEY_ID or RAZORPAY_KEY_SECRET is missing or a placeholder. Real Razorpay Checkout orders will be unavailable until valid keys are set."
+  );
+}
+
+export const razorpayClient = hasRealRazorpayKeys
+  ? new Razorpay({
+      key_id: env.RAZORPAY_KEY_ID,
+      key_secret: env.RAZORPAY_KEY_SECRET,
+    })
+  : null;

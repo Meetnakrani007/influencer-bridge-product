@@ -102,11 +102,14 @@ export async function createReview(reviewerId, payload) {
 
   let review;
   try {
+    const resolvedComment = String(
+      payload.comment || payload.description || ""
+    ).trim();
     review = await Review.create({
       influencerId: influencer._id,
       reviewerId,
       rating: Number(payload.rating),
-      comment: payload.comment || "",
+      comment: resolvedComment,
       dealCompleted:
         payload.dealCompleted !== undefined ? Boolean(payload.dealCompleted) : true,
       monthKey,
@@ -132,8 +135,10 @@ export async function createReview(reviewerId, payload) {
     .then(async (m) => {
       await Promise.allSettled([
         m.syncCreatorPublicChunk(influencer._id),
+        m.syncInfluencerPrivateChunks(influencer._id, monthKey),
         m.syncBusinessPrivateChunks(reviewerId),
       ]);
+      m.scheduleAdminVectorRefresh({ influencerId: influencer._id, monthKey });
     })
     .catch(() => {});
 

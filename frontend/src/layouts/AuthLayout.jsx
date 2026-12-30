@@ -1,7 +1,6 @@
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import BrandLogo from "@/components/BrandLogo";
-import ThemeToggle from "@/components/common/ThemeToggle";
 import { cn } from "@/lib/utils";
 
 function BrandMark({ compactOnMobile = false }) {
@@ -41,12 +40,7 @@ export default function AuthLayout() {
             <BrandMark compactOnMobile />
           </div>
 
-          <div className="sm:justify-self-end">
-            <ThemeToggle
-              compact
-              className="rounded-full border-slate-200 bg-white/80 backdrop-blur-md hover:bg-white dark:border-white/15 dark:bg-white/[0.05] dark:hover:bg-white/[0.09]"
-            />
-          </div>
+          <div className="hidden sm:block sm:justify-self-end" aria-hidden="true" />
         </header>
 
         <main className="mx-auto my-auto flex w-full max-w-[920px] flex-col px-4 py-8 sm:px-6">
@@ -58,7 +52,7 @@ export default function AuthLayout() {
 
   return (
     <div className="flex min-h-screen flex-col overflow-y-auto bg-[#F1F5F9] px-4 pt-16 pb-10 text-slate-900 dark:bg-[#090B14] dark:text-white">
-      {/* Transparent Top Bar: Floating Back Pill + Theme Toggle */}
+      {/* Transparent Top Bar: Floating Back Pill */}
       <header className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-center justify-between bg-transparent px-4 py-4 sm:px-6">
         <Link
           to="/"
@@ -68,13 +62,6 @@ export default function AuthLayout() {
           <span className="hidden sm:inline">Back to Home</span>
           <span className="sm:hidden">Home</span>
         </Link>
-
-        <div className="pointer-events-auto">
-          <ThemeToggle
-            compact
-            className="rounded-full border-slate-200 bg-white/80 backdrop-blur-md hover:bg-white dark:border-white/15 dark:bg-white/[0.05] dark:hover:bg-white/[0.09]"
-          />
-        </div>
       </header>
 
       {/* Flat Centered Logo + Auth Card (zero ambient blobs/fog) */}

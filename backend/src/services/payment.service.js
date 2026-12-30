@@ -148,6 +148,7 @@ export async function commitPaidInfluencer({
         m.syncCreatorPublicChunk(profile),
         m.syncInfluencerPrivateChunks(profile._id),
       ]);
+      m.scheduleAdminVectorRefresh({ influencerId: profile._id });
     })
     .catch(() => {});
 

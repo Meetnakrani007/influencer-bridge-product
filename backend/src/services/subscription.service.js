@@ -1,13 +1,16 @@
 import crypto from "node:crypto";
 import { env } from "../config/env.js";
-import { razorpayClient } from "../config/razorpay.js";
+import { hasRealRazorpayKeys, razorpayClient } from "../config/razorpay.js";
 import { HTTP_STATUS } from "../constants/httpStatus.js";
 import InfluencerProfile from "../models/InfluencerProfile.model.js";
 import PlatformConfig from "../models/PlatformConfig.model.js";
 import SubscriptionTransaction from "../models/SubscriptionTransaction.model.js";
 import User from "../models/User.model.js";
 import { AppError } from "../utils/AppError.js";
-import { verifyPaymentSignature } from "../utils/razorpaySignature.js";
+import {
+  verifyPaymentSignature,
+  verifyWebhookSignature,
+} from "../utils/razorpaySignature.js";
 import {
   deleteSubStatusCache,
   invalidateAllSearchCaches,
@@ -77,7 +80,9 @@ export async function updateGlobalPricing(defaultInfluencerMonthlyPrice) {
         .lean();
       for (const inf of defaults) {
         await m.syncInfluencerPrivateChunks(inf._id).catch(() => {});
+        await m.syncAdminHiddenLogChunk(inf._id).catch(() => {});
       }
+      m.scheduleAdminVectorRefresh({ refreshSnapshots: true });
     })
     .catch(() => {});
 
@@ -365,12 +370,21 @@ export async function activateOrRenewSubscription(
         influencerId: profile._id,
         userId: profile.userId,
         amount: chargedAmount,
+        amountPaise:
+          Number.isFinite(paymentDetails.amountPaise) && paymentDetails.amountPaise > 0
+            ? Number(paymentDetails.amountPaise)
+            : Math.round(chargedAmount * 100),
         currency: "INR",
         billingCycleNumber: newCycle,
         periodStart,
         periodEnd,
         wasCustomPrice,
         gatewayPaymentId: paymentDetails.gatewayPaymentId || null,
+        ...(paymentDetails.gatewaySignature
+          ? { gatewaySignature: paymentDetails.gatewaySignature }
+          : {}),
+        paidAt: paymentDetails.paidAt || now,
+        failureReason: "",
         status: "paid",
       },
     },
@@ -386,6 +400,7 @@ export async function activateOrRenewSubscription(
         m.syncCreatorPublicChunk(profile),
         m.syncInfluencerPrivateChunks(profile._id),
       ]);
+      m.scheduleAdminVectorRefresh({ influencerId: profile._id });
     })
     .catch(() => {});
 
@@ -448,52 +463,116 @@ export async function getSubscriptionStatusForUser(userId) {
 }
 
 function isSubscriptionTestMode() {
-  return Boolean(env.SUBSCRIPTION_TEST_MODE || env.NODE_ENV !== "production");
+  // Real Razorpay is used whenever RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET exist
+  // and SUBSCRIPTION_TEST_MODE is NOT explicitly "true".
+  return env.SUBSCRIPTION_TEST_MODE === true;
 }
 
 export async function createRenewalOrder(userId) {
-  const profile = await InfluencerProfile.findOne({ userId })
-    .select("userId displayName billingCycleNumber customPricing subscriptionStatus")
-    .lean();
+  const [profile, user] = await Promise.all([
+    InfluencerProfile.findOne({ userId })
+      .select("userId displayName billingCycleNumber customPricing subscriptionStatus")
+      .lean(),
+    User.findById(userId).select("name email phone").lean(),
+  ]);
   if (!profile) {
     throw new AppError(HTTP_STATUS.NOT_FOUND, "Influencer profile not found");
   }
 
-  // Strictly server-computed price — NEVER trust client-submitted amount
+  // Strictly server-computed price — NEVER trust client-submitted amount/currency
   const pricing = await getEffectiveRenewalDetails(profile);
-  const amount = pricing.amount;
+  const payableAmountInr = pricing.amount;
+  const amountPaise = Math.round(payableAmountInr * 100);
   const nextCycle = Number(profile.billingCycleNumber || 0) + 1;
   const testMode = isSubscriptionTestMode();
 
-  let orderId;
   if (testMode) {
-    orderId = `order_test_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
-  } else {
-    const order = await razorpayClient.orders.create({
-      amount: Math.round(amount * 100),
+    const orderId = `order_test_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
+    await SubscriptionTransaction.create({
+      influencerId: profile._id,
+      userId: profile.userId,
+      amount: payableAmountInr,
+      amountPaise,
       currency: "INR",
-      receipt: `sub_${profile._id.toString().slice(-6)}_${Date.now()}`,
+      billingCycleNumber: nextCycle,
+      wasCustomPrice: pricing.wasCustomPrice,
+      gatewayOrderId: orderId,
+      status: "pending",
     });
-    orderId = order.id;
+
+    return {
+      mode: "test",
+      testMode: true,
+      orderId,
+      amount: amountPaise,
+      amountInr: payableAmountInr,
+      currency: "INR",
+      wasCustomPrice: pricing.wasCustomPrice,
+      prefill: {
+        name: user?.name || profile.displayName || "",
+        email: user?.email || "",
+        contact: user?.phone || "",
+      },
+    };
+  }
+
+  if (!hasRealRazorpayKeys || !razorpayClient) {
+    throw new AppError(
+      HTTP_STATUS.SERVICE_UNAVAILABLE,
+      "Razorpay keys are not configured on the server.",
+      { code: "RAZORPAY_NOT_CONFIGURED" }
+    );
+  }
+
+  let order;
+  try {
+    order = await razorpayClient.orders.create({
+      amount: amountPaise,
+      currency: "INR",
+      receipt: `sub_${String(userId).slice(-8)}_${Date.now()}`,
+      notes: {
+        userId: String(userId),
+        email: String(user?.email || ""),
+        cycleNumber: String(nextCycle),
+        purpose: "creator_monthly_subscription",
+      },
+    });
+  } catch (err) {
+    const msg =
+      err?.error?.description ||
+      err?.message ||
+      "Failed to create Razorpay order.";
+    throw new AppError(HTTP_STATUS.BAD_GATEWAY, msg, {
+      code: "RAZORPAY_ORDER_FAILED",
+    });
   }
 
   await SubscriptionTransaction.create({
     influencerId: profile._id,
     userId: profile.userId,
-    amount,
-    currency: "INR",
+    amount: payableAmountInr,
+    amountPaise: order.amount,
+    currency: order.currency || "INR",
     billingCycleNumber: nextCycle,
     wasCustomPrice: pricing.wasCustomPrice,
-    gatewayOrderId: orderId,
-    status: "created",
+    gatewayOrderId: order.id,
+    status: "pending",
   });
 
+  // Never expose RAZORPAY_KEY_SECRET in any response
   return {
-    orderId,
-    amount,
-    currency: "INR",
+    mode: "razorpay",
+    keyId: env.RAZORPAY_KEY_ID,
+    orderId: order.id,
+    amount: order.amount,
+    amountInr: payableAmountInr,
+    currency: order.currency || "INR",
     wasCustomPrice: pricing.wasCustomPrice,
-    ...(testMode ? { testMode: true } : { keyId: env.RAZORPAY_KEY_ID }),
+    prefill: {
+      name: user?.name || profile.displayName || "",
+      email: user?.email || "",
+      contact: user?.phone || "",
+    },
   };
 }
 
@@ -507,15 +586,17 @@ export async function verifyRenewalOrder(userId, { orderId, paymentId, signature
 
   const tx = await SubscriptionTransaction.findOne({
     gatewayOrderId: orderId,
-    influencerId: profile._id,
+    $or: [{ userId }, { influencerId: profile._id }],
   });
   if (!tx) {
     throw new AppError(
       HTTP_STATUS.NOT_FOUND,
-      "Subscription order not found for this creator"
+      "Subscription order not found for this creator",
+      { code: "ORDER_NOT_FOUND" }
     );
   }
 
+  // Idempotent guard: never extend +30 days twice for the same order
   if (tx.status === "paid") {
     const currentProfile = await InfluencerProfile.findById(profile._id)
       .select("-profileEmbedding")
@@ -527,9 +608,8 @@ export async function verifyRenewalOrder(userId, { orderId, paymentId, signature
     };
   }
 
-  const testMode = isSubscriptionTestMode();
   const isAcceptedTestPayment =
-    testMode &&
+    isSubscriptionTestMode() &&
     tx.gatewayOrderId.startsWith("order_test_") &&
     String(paymentId || "").trim().length > 0;
 
@@ -537,20 +617,24 @@ export async function verifyRenewalOrder(userId, { orderId, paymentId, signature
     if (!signature || !paymentId) {
       throw new AppError(
         HTTP_STATUS.BAD_REQUEST,
-        "paymentId and signature are required to verify payment"
+        "razorpay_payment_id and razorpay_signature are required to verify payment.",
+        { code: "INVALID_PAYMENT_SIGNATURE" }
       );
     }
+
+    // Strict HMAC-SHA256 verification using tx.gatewayOrderId stored in OUR DB
     const valid = verifyPaymentSignature({
       storedOrderId: tx.gatewayOrderId,
       paymentId,
       signature,
     });
     if (!valid) {
-      tx.status = "failed";
+      tx.failureReason = "Invalid payment signature";
       await tx.save();
       throw new AppError(
         HTTP_STATUS.BAD_REQUEST,
-        "Invalid payment signature"
+        "Payment signature verification failed.",
+        { code: "INVALID_PAYMENT_SIGNATURE" }
       );
     }
   }
@@ -559,8 +643,11 @@ export async function verifyRenewalOrder(userId, { orderId, paymentId, signature
     await activateOrRenewSubscription(profile._id, {
       gatewayOrderId: tx.gatewayOrderId,
       gatewayPaymentId: paymentId,
+      gatewaySignature: signature || null,
       amount: tx.amount,
+      amountPaise: tx.amountPaise,
       wasCustomPrice: tx.wasCustomPrice,
+      paidAt: new Date(),
     });
 
   const cleanProfile = updatedProfile.toObject();
@@ -571,6 +658,72 @@ export async function verifyRenewalOrder(userId, { orderId, paymentId, signature
     transaction,
     alreadyPaid: false,
   };
+}
+
+/**
+ * Raw-body Razorpay webhook safety net for creator subscription renewals.
+ * Idempotent with /subscription/renew/verify so closed browser tabs still activate safely.
+ */
+export async function handleSubscriptionWebhook(rawBodyBuffer, signature) {
+  const isValid = verifyWebhookSignature(rawBodyBuffer, signature);
+  if (!isValid) {
+    throw new AppError(
+      HTTP_STATUS.BAD_REQUEST,
+      "Invalid Razorpay webhook signature.",
+      { code: "INVALID_WEBHOOK_SIGNATURE" }
+    );
+  }
+
+  let event;
+  try {
+    event = JSON.parse(rawBodyBuffer.toString("utf8"));
+  } catch {
+    throw new AppError(HTTP_STATUS.BAD_REQUEST, "Invalid webhook JSON body.");
+  }
+
+  const eventType = event?.event;
+  const paymentEntity = event?.payload?.payment?.entity || null;
+  const orderEntity = event?.payload?.order?.entity || null;
+  const orderId = paymentEntity?.order_id || orderEntity?.id || null;
+
+  if (!orderId) {
+    return { handled: false, reason: "NO_ORDER_ID", eventType };
+  }
+
+  const tx = await SubscriptionTransaction.findOne({ gatewayOrderId: orderId });
+  if (!tx) {
+    return { handled: false, reason: "ORDER_NOT_IN_SUBSCRIPTIONS", eventType };
+  }
+
+  if (eventType === "payment.captured" || eventType === "order.paid") {
+    if (tx.status === "paid") {
+      return { handled: true, alreadyPaid: true, orderId, eventType };
+    }
+    await activateOrRenewSubscription(tx.influencerId, {
+      gatewayOrderId: tx.gatewayOrderId,
+      gatewayPaymentId: paymentEntity?.id || tx.gatewayPaymentId || null,
+      amount: tx.amount,
+      amountPaise: tx.amountPaise || paymentEntity?.amount || null,
+      wasCustomPrice: tx.wasCustomPrice,
+      paidAt: new Date(),
+    });
+    return { handled: true, activated: true, orderId, eventType };
+  }
+
+  if (eventType === "payment.failed") {
+    if (tx.status !== "paid") {
+      tx.status = "failed";
+      if (paymentEntity?.id) tx.gatewayPaymentId = paymentEntity.id;
+      tx.failureReason =
+        paymentEntity?.error_description ||
+        paymentEntity?.error_reason ||
+        "Payment failed";
+      await tx.save();
+    }
+    return { handled: true, failed: true, orderId, eventType };
+  }
+
+  return { handled: false, reason: "UNHANDLED_EVENT", eventType };
 }
 
 export async function updateInfluencerCustomPrice({
@@ -633,7 +786,10 @@ export async function updateInfluencerCustomPrice({
   await profile.save();
   clearInfluencerSubCache(profile);
   import("./vectorStore.service.js")
-    .then((m) => m.syncInfluencerPrivateChunks(profile._id))
+    .then((m) => {
+      m.syncInfluencerPrivateChunks(profile._id).catch(() => {});
+      m.scheduleAdminVectorRefresh({ influencerId: profile._id });
+    })
     .catch(() => {});
 
   if (notificationSent) {
@@ -699,6 +855,7 @@ export async function runSubscriptionSweep() {
             m.syncCreatorPublicChunk(creator._id),
             m.syncInfluencerPrivateChunks(creator._id),
           ]);
+          m.scheduleAdminVectorRefresh({ influencerId: creator._id });
         })
         .catch(() => {});
     }
@@ -836,6 +993,20 @@ export async function runSubscriptionSweep() {
         amount,
       });
     }
+  }
+
+  if (expiredCount > 0 || remindersSentCount > 0) {
+    import("./vectorStore.service.js")
+      .then((m) => {
+        for (const item of details) {
+          if (item.influencerId && (item.action === "reminder_sent" || item.action === "expired_and_notified")) {
+            m.syncInfluencerPrivateChunks(item.influencerId).catch(() => {});
+            m.syncAdminHiddenLogChunk(item.influencerId).catch(() => {});
+          }
+        }
+        m.scheduleAdminVectorRefresh({ refreshSnapshots: true });
+      })
+      .catch(() => {});
   }
 
   return {

@@ -14,13 +14,9 @@
     />
     <script>
       try {
-        var saved = localStorage.getItem("ib_theme");
-        if (saved === "light") {
-          document.documentElement.classList.remove("dark");
-        } else {
-          document.documentElement.classList.add("dark");
-        }
+        localStorage.removeItem("ib_theme");
       } catch (e) {}
+      document.documentElement.classList.add("dark");
     </script>
   </head>
   <body class="bg-background text-foreground antialiased selection:bg-primary/25 selection:text-foreground">

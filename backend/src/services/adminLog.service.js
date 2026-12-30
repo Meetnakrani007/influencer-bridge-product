@@ -1,7 +1,6 @@
 import mongoose from "mongoose";
 import { HTTP_STATUS } from "../constants/httpStatus.js";
 import AdminInfluencerLog from "../models/AdminInfluencerLog.model.js";
-import DealLog from "../models/DealLog.model.js";
 import InfluencerProfile from "../models/InfluencerProfile.model.js";
 import Payment from "../models/Payment.model.js";
 import Review from "../models/Review.model.js";
@@ -28,7 +27,7 @@ function getMonthDateRange(monthKey) {
 
 /**
  * STRICTLY ADMIN-ONLY: Computes and upserts the hidden AdminInfluencerLog row
- * for an influencer and monthKey. Never expose these fields to influencers/public.
+ * 100% from approach counters & published User Reviews (NEVER reads creator DealLog).
  */
 export async function syncMonthlyAdminLog(
   influencerId,
@@ -39,26 +38,10 @@ export async function syncMonthlyAdminLog(
   const safeMonth = toMonthKey(monthKey);
   const infObjId = new mongoose.Types.ObjectId(String(influencerId));
 
-  const [existingLog, dealAgg, reviewAgg, globalPricing] = await Promise.all([
+  const [existingLog, reviewAgg, globalPricing] = await Promise.all([
     AdminInfluencerLog.findOne({ influencerId: infObjId, monthKey: safeMonth })
       .select("approachesCount")
       .lean(),
-    DealLog.aggregate([
-      {
-        $match: {
-          influencerId: infObjId,
-          monthKey: safeMonth,
-          status: "completed",
-        },
-      },
-      {
-        $group: {
-          _id: null,
-          count: { $sum: 1 },
-          totalValue: { $sum: "$dealAmount" },
-        },
-      },
-    ]),
     Review.aggregate([
       {
         $match: {
@@ -71,9 +54,7 @@ export async function syncMonthlyAdminLog(
         $group: {
           _id: null,
           reviewsCount: { $sum: 1 },
-          completedDealReviewsCount: {
-            $sum: { $cond: [{ $eq: ["$dealCompleted", true] }, 1, 0] },
-          },
+          completedDealReviewsCount: { $sum: 1 },
           avgRating: { $avg: "$rating" },
         },
       },
@@ -87,33 +68,24 @@ export async function syncMonthlyAdminLog(
     Number.isFinite(approachesCountOverride) && approachesCountOverride >= 0
       ? Math.round(approachesCountOverride)
       : existingLog?.approachesCount || 0;
-  const selfLoggedDealsCount = dealAgg[0]?.count || 0;
-  const selfLoggedDealValue = Number((dealAgg[0]?.totalValue || 0).toFixed(2));
   const reviewsCount = reviewAgg[0]?.reviewsCount || 0;
   const completedDealReviewsCount = reviewAgg[0]?.completedDealReviewsCount || 0;
+  const reviewDealsCount = completedDealReviewsCount;
+  const effectiveDealsCount = reviewDealsCount;
   const avgRating =
     reviewsCount > 0 ? Number((reviewAgg[0]?.avgRating || 0).toFixed(2)) : 0;
 
-  const effectiveDealsCount = Math.max(
-    selfLoggedDealsCount,
-    completedDealReviewsCount
-  );
   const conversionRate = Math.min(
     100,
-    Number(((effectiveDealsCount / Math.max(approachesCount, 1)) * 100).toFixed(1))
+    Number(((reviewDealsCount / Math.max(approachesCount, 1)) * 100).toFixed(1))
   );
   const successScore = Math.round(
     0.5 * conversionRate +
       0.3 * ((avgRating / 5) * 100) +
-      0.2 * Math.min(100, effectiveDealsCount * 20)
-  );
-  const underReportingDetected = completedDealReviewsCount > selfLoggedDealsCount;
-  const underReportingGap = Math.max(
-    0,
-    completedDealReviewsCount - selfLoggedDealsCount
+      0.2 * Math.min(100, reviewDealsCount * 20)
   );
   const priceReviewSuggested =
-    (effectiveDealsCount >= 3 && avgRating >= 4.0) || successScore >= 70;
+    (reviewDealsCount >= 3 && avgRating >= 4.0) || successScore >= 70;
 
   const defaultPrice =
     Number(globalPricing?.defaultInfluencerMonthlyPrice) > 0
@@ -121,9 +93,9 @@ export async function syncMonthlyAdminLog(
       : 999;
 
   const suggestedNextPrice =
-    effectiveDealsCount >= 6 && avgRating >= 4.3
+    reviewDealsCount >= 6 && avgRating >= 4.3
       ? 1999
-      : effectiveDealsCount >= 3 && avgRating >= 4.0
+      : reviewDealsCount >= 3 && avgRating >= 4.0
         ? 1499
         : defaultPrice;
 
@@ -133,16 +105,13 @@ export async function syncMonthlyAdminLog(
     {
       $set: {
         approachesCount,
-        selfLoggedDealsCount,
-        selfLoggedDealValue,
         reviewsCount,
         completedDealReviewsCount,
-        avgRating,
+        reviewDealsCount,
         effectiveDealsCount,
+        avgRating,
         conversionRate,
         successScore,
-        underReportingDetected,
-        underReportingGap,
         priceReviewSuggested,
         suggestedNextPrice,
         lastSyncedAt: now,
@@ -152,7 +121,12 @@ export async function syncMonthlyAdminLog(
   ).lean();
 
   import("./vectorStore.service.js")
-    .then((m) => m.syncAdminHiddenLogChunk(log))
+    .then((m) =>
+      m.scheduleAdminVectorRefresh({
+        influencerId: log.influencerId,
+        monthKey: safeMonth,
+      })
+    )
     .catch(() => {});
 
   return log;
@@ -240,13 +214,8 @@ export async function getAdminDashboardOverview(monthKey = toMonthKey()) {
         $group: {
           _id: null,
           approachesCount: { $sum: "$approachesCount" },
-          selfLoggedDealsCount: { $sum: "$selfLoggedDealsCount" },
-          selfLoggedDealValue: { $sum: "$selfLoggedDealValue" },
           reviewsCount: { $sum: "$reviewsCount" },
-          effectiveDealsCount: { $sum: "$effectiveDealsCount" },
-          underReportingAlertsCount: {
-            $sum: { $cond: [{ $eq: ["$underReportingDetected", true] }, 1, 0] },
-          },
+          reviewDealsCount: { $sum: "$completedDealReviewsCount" },
           priceReviewAlertsCount: {
             $sum: { $cond: [{ $eq: ["$priceReviewSuggested", true] }, 1, 0] },
           },
@@ -257,6 +226,9 @@ export async function getAdminDashboardOverview(monthKey = toMonthKey()) {
   ]);
 
   const metrics = monthlyLogAgg[0] || {};
+  const totalApproachesThisMonth = metrics.approachesCount || 0;
+  const totalReviewsThisMonth = metrics.reviewsCount || 0;
+  const totalReviewDealsThisMonth = metrics.reviewDealsCount || 0;
 
   return {
     monthKey: safeMonth,
@@ -274,32 +246,32 @@ export async function getAdminDashboardOverview(monthKey = toMonthKey()) {
       allTimeSubscriptionRevenue: allTimeTxAgg[0]?.revenue || 0,
       allTimePaidRenewals: allTimeTxAgg[0]?.count || 0,
     },
+    totalApproachesThisMonth,
+    totalReviewsThisMonth,
+    totalReviewDealsThisMonth,
     monthlyTotals: {
-      approachesCount: metrics.approachesCount || 0,
-      selfLoggedDealsCount: metrics.selfLoggedDealsCount || 0,
-      selfLoggedDealValue: Number((metrics.selfLoggedDealValue || 0).toFixed(2)),
-      reviewsCount: metrics.reviewsCount || 0,
-      effectiveDealsCount: metrics.effectiveDealsCount || 0,
+      approachesCount: totalApproachesThisMonth,
+      reviewsCount: totalReviewsThisMonth,
+      reviewDealsCount: totalReviewDealsThisMonth,
+      effectiveDealsCount: totalReviewDealsThisMonth,
     },
     alerts: {
-      underReportingAlertsCount: metrics.underReportingAlertsCount || 0,
       priceReviewAlertsCount: metrics.priceReviewAlertsCount || 0,
     },
   };
 }
 
 const CREATOR_SORT_FIELD_MAP = {
-  successScore: "log.successScore",
-  effectiveDeals: "log.effectiveDealsCount",
-  reviewsCount: "log.reviewsCount",
-  approachesCount: "log.approachesCount",
-  avgRating: "log.avgRating",
+  successScore: "successScore",
+  effectiveDeals: "reviewDealsCount",
+  reviewsCount: "reviewsCount",
+  approachesCount: "approachesCount",
+  avgRating: "avgRating",
 };
 
 export async function getAdminDashboardCreators({
   month = toMonthKey(),
   status,
-  flaggedOnly,
   priceReviewOnly,
   search,
   sortBy = "successScore",
@@ -332,21 +304,20 @@ export async function getAdminDashboardCreators({
     const log = logByCreatorId.get(String(p._id)) || {
       monthKey: safeMonth,
       approachesCount: 0,
-      selfLoggedDealsCount: 0,
-      selfLoggedDealValue: 0,
       reviewsCount: 0,
       completedDealReviewsCount: 0,
+      reviewDealsCount: 0,
       avgRating: 0,
       effectiveDealsCount: 0,
       conversionRate: 0,
       successScore: 0,
-      underReportingDetected: false,
-      underReportingGap: 0,
       priceReviewSuggested: false,
       suggestedNextPrice: defaultPrice,
       lastSyncedAt: null,
     };
 
+    const reviewDealsCount =
+      log.reviewDealsCount ?? log.completedDealReviewsCount ?? 0;
     const customAmt = Number(p?.customPricing?.nextCycleAmount);
     const hasCustomPrice = Number.isFinite(customAmt) && customAmt > 0;
 
@@ -371,36 +342,29 @@ export async function getAdminDashboardCreators({
       nextPayableAmount: hasCustomPrice ? customAmt : defaultPrice,
       wasCustomPrice: hasCustomPrice,
       defaultMonthlyPrice: defaultPrice,
-      // Spread key hidden metrics both nested and top-level for convenient dashboard/Postman inspection
-      monthlyLog: log,
-      approachesCount: log.approachesCount,
-      selfLoggedDealsCount: log.selfLoggedDealsCount,
-      selfLoggedDealValue: log.selfLoggedDealValue,
-      reviewsCount: log.reviewsCount,
-      completedDealReviewsCount: log.completedDealReviewsCount,
-      avgRating: log.avgRating,
-      effectiveDealsCount: log.effectiveDealsCount,
-      conversionRate: log.conversionRate,
-      successScore: log.successScore,
-      underReportingDetected: Boolean(log.underReportingDetected),
-      underReportingGap: log.underReportingGap || 0,
+      monthlyLog: {
+        ...log,
+        reviewDealsCount,
+        effectiveDealsCount: reviewDealsCount,
+      },
+      approachesCount: log.approachesCount || 0,
+      reviewsCount: log.reviewsCount || 0,
+      completedDealReviewsCount: log.completedDealReviewsCount || 0,
+      reviewDealsCount,
+      avgRating: log.avgRating || 0,
+      effectiveDealsCount: reviewDealsCount,
+      conversionRate: log.conversionRate || 0,
+      successScore: log.successScore || 0,
       priceReviewSuggested: Boolean(log.priceReviewSuggested),
       suggestedNextPrice: log.suggestedNextPrice ?? defaultPrice,
     };
   });
 
-  if (flaggedOnly === true) {
-    merged = merged.filter((item) => item.underReportingDetected === true);
-  }
   if (priceReviewOnly === true) {
     merged = merged.filter((item) => item.priceReviewSuggested === true);
   }
 
-  const sortField = CREATOR_SORT_FIELD_MAP[sortBy]
-    ? sortBy === "effectiveDeals"
-      ? "effectiveDealsCount"
-      : sortBy
-    : "successScore";
+  const sortField = CREATOR_SORT_FIELD_MAP[sortBy] || "successScore";
 
   merged.sort((a, b) => {
     const diff = Number(b[sortField] || 0) - Number(a[sortField] || 0);
@@ -426,6 +390,9 @@ export async function getAdminDashboardCreators({
   };
 }
 
+/**
+ * STRICTLY REVIEW-BASED: Never returns creator personal DealLog notes.
+ */
 export async function getAdminInfluencerLogs(influencerId) {
   const profile = await InfluencerProfile.findById(influencerId)
     .select("-profileEmbedding")
@@ -436,14 +403,11 @@ export async function getAdminInfluencerLogs(influencerId) {
     throw new AppError(HTTP_STATUS.NOT_FOUND, "Influencer profile not found");
   }
 
-  const [pricing, monthlyLogs, dealLogs, reviews, transactions, payments] =
+  const [pricing, monthlyLogs, reviews, transactions, payments] =
     await Promise.all([
       getEffectiveRenewalDetails(profile),
       AdminInfluencerLog.find({ influencerId: profile._id })
         .sort({ monthKey: -1 })
-        .lean(),
-      DealLog.find({ influencerId: profile._id })
-        .sort({ monthKey: -1, completedAt: -1 })
         .lean(),
       Review.find({ influencerId: profile._id })
         .populate("reviewerId", "name email")
@@ -472,8 +436,11 @@ export async function getAdminInfluencerLogs(influencerId) {
       customPricing: profile.customPricing || null,
       renewalNotifications: profile.renewalNotifications || null,
     },
-    monthlyLogs,
-    dealLogs,
+    monthlyLogs: monthlyLogs.map((l) => ({
+      ...l,
+      reviewDealsCount: l.reviewDealsCount ?? l.completedDealReviewsCount ?? 0,
+      effectiveDealsCount: l.reviewDealsCount ?? l.completedDealReviewsCount ?? 0,
+    })),
     reviews,
     transactions,
     onboardingPayments: payments,

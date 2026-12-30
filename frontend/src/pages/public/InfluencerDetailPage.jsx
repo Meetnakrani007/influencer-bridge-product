@@ -103,7 +103,7 @@ export default function InfluencerDetailPage() {
           <h2 className="text-base font-semibold">Creator not found</h2>
           <p className="text-xs text-muted-foreground">{error}</p>
           <Button variant="outline" size="sm" asChild>
-            <Link to="/">Browse All Creators</Link>
+            <Link to="/">Back to Home</Link>
           </Button>
         </div>
       ) : (

@@ -1,11 +1,38 @@
 import { z } from "zod";
 
 export const verifyRenewalSchema = z.object({
-  body: z.object({
-    orderId: z.string().trim().min(1, "orderId is required"),
-    paymentId: z.string().trim().min(1, "paymentId is required"),
-    signature: z.string().trim().optional().default(""),
-  }),
+  body: z
+    .object({
+      razorpay_order_id: z.string().trim().optional(),
+      razorpay_payment_id: z.string().trim().optional(),
+      razorpay_signature: z.string().trim().optional(),
+      orderId: z.string().trim().optional(),
+      paymentId: z.string().trim().optional(),
+      signature: z.string().trim().optional(),
+    })
+    .superRefine((data, ctx) => {
+      const orderId = data.razorpay_order_id || data.orderId || "";
+      const paymentId = data.razorpay_payment_id || data.paymentId || "";
+      if (!orderId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "razorpay_order_id (or orderId) is required",
+          path: ["razorpay_order_id"],
+        });
+      }
+      if (!paymentId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "razorpay_payment_id (or paymentId) is required",
+          path: ["razorpay_payment_id"],
+        });
+      }
+    })
+    .transform((data) => ({
+      orderId: (data.razorpay_order_id || data.orderId || "").trim(),
+      paymentId: (data.razorpay_payment_id || data.paymentId || "").trim(),
+      signature: (data.razorpay_signature || data.signature || "").trim(),
+    })),
 });
 
 export const updateGlobalPricingSchema = z.object({

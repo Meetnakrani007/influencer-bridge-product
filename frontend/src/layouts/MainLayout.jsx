@@ -6,7 +6,9 @@ import {
   Bot,
   Briefcase,
   ChevronDown,
+  ClipboardList,
   Compass,
+  CreditCard,
   FileSpreadsheet,
   HelpCircle,
   Home,
@@ -20,7 +22,7 @@ import {
   PinOff,
   Settings,
   ShieldAlert,
-  UserCog,
+  TrendingUp,
   Users,
 } from "lucide-react";
 import BrandLogo from "@/components/BrandLogo";
@@ -47,7 +49,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import ThemeToggle from "@/components/common/ThemeToggle";
 import FloatingAiBot from "@/components/ai/FloatingAiBot";
 import NotificationPopover from "@/components/notifications/NotificationPopover";
 import StrikePopupModal from "@/components/moderation/StrikePopupModal";
@@ -68,15 +69,18 @@ const PAGE_TITLES = [
   { match: (p) => p.startsWith("/messages"), title: "Messages" },
   { match: (p) => p.startsWith("/notifications"), title: "Notifications" },
   { match: (p) => p.startsWith("/profile"), title: "Profile Settings" },
-  { match: (p) => p.startsWith("/faqs"), title: "Help & FAQs" },
+  { match: (p) => p.startsWith("/faq"), title: "Help & FAQs" },
   { match: (p) => p.startsWith("/terms"), title: "Terms & Conditions" },
   { match: (p) => p.startsWith("/privacy"), title: "Privacy Policy" },
   { match: (p) => p.startsWith("/refund-policy"), title: "Refund Policy" },
   { match: (p) => p.startsWith("/contact"), title: "Contact Us" },
-  { match: (p) => p === "/influencer/dashboard", title: "Creator Dashboard" },
+  { match: (p) => p.startsWith("/insights"), title: "Insights & Notes" },
+  { match: (p) => p.startsWith("/subscription"), title: "Subscription" },
+  { match: (p) => p === "/influencer/dashboard", title: "Insights & Notes" },
   { match: (p) => p === "/influencer/requests", title: "Incoming Requests" },
   { match: (p) => p === "/influencer/profile", title: "Edit Creator Profile" },
   { match: (p) => p === "/admin", title: "Admin Overview" },
+  { match: (p) => p === "/admin/logs", title: "Creator Logs" },
   { match: (p) => p === "/admin/influencers", title: "Manage Creators" },
   { match: (p) => p === "/admin/import", title: "Bulk CSV Import" },
   { match: (p) => p === "/admin/moderation", title: "Moderation Logs" },
@@ -210,25 +214,44 @@ function SidebarContent({
         <div className="space-y-1">
           {expanded && (
             <p className="whitespace-nowrap px-3 pb-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              Discover
+              {user?.role === ROLES.ADMIN
+                ? "Admin Portal"
+                : user?.role === ROLES.INFLUENCER
+                ? "Creator Studio"
+                : "Discover"}
             </p>
           )}
           <div className="space-y-1">
-            <SidebarNavItem
-              to="/"
-              end
-              icon={Home}
-              label="Home"
-              expanded={expanded}
-              onClick={onNavigate}
-            />
-            <SidebarNavItem
-              to="/explore"
-              icon={Compass}
-              label="Explore Creators"
-              expanded={expanded}
-              onClick={onNavigate}
-            />
+            {(!isAuthenticated || user?.role === ROLES.BUSINESS) && (
+              <>
+                <SidebarNavItem
+                  to="/"
+                  end
+                  icon={Home}
+                  label="Home"
+                  expanded={expanded}
+                  onClick={onNavigate}
+                />
+                <SidebarNavItem
+                  to="/explore"
+                  icon={Compass}
+                  label="Explore Creators"
+                  expanded={expanded}
+                  onClick={onNavigate}
+                />
+              </>
+            )}
+
+            {!isAuthenticated && (
+              <SidebarNavItem
+                to="/join"
+                icon={CreditCard}
+                label="Pricing"
+                expanded={expanded}
+                onClick={onNavigate}
+              />
+            )}
+
             <SidebarNavItem
               to="/bot"
               icon={Bot}
@@ -237,13 +260,16 @@ function SidebarContent({
               expanded={expanded}
               onClick={onNavigate}
             />
-            <SidebarNavItem
-              to="/faqs"
-              icon={HelpCircle}
-              label="FAQs"
-              expanded={expanded}
-              onClick={onNavigate}
-            />
+
+            {user?.role !== ROLES.ADMIN && (
+              <SidebarNavItem
+                to="/faq"
+                icon={HelpCircle}
+                label="FAQ"
+                expanded={expanded}
+                onClick={onNavigate}
+              />
+            )}
           </div>
         </div>
 
@@ -252,9 +278,9 @@ function SidebarContent({
           {expanded && (
             <p className="whitespace-nowrap px-3 pb-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
               {user?.role === ROLES.ADMIN
-                ? "Admin Portal"
+                ? "Controls"
                 : user?.role === ROLES.INFLUENCER
-                ? "Creator Studio"
+                ? "Manage"
                 : "Workspace"}
             </p>
           )}
@@ -300,9 +326,9 @@ function SidebarContent({
               {user?.role === ROLES.INFLUENCER && (
                 <>
                   <SidebarNavItem
-                    to="/influencer/dashboard"
-                    icon={LayoutDashboard}
-                    label="Creator Dashboard"
+                    to="/insights"
+                    icon={TrendingUp}
+                    label="Insights & Notes"
                     expanded={expanded}
                     onClick={onNavigate}
                   />
@@ -310,13 +336,6 @@ function SidebarContent({
                     to="/influencer/requests"
                     icon={Inbox}
                     label="Incoming Requests"
-                    expanded={expanded}
-                    onClick={onNavigate}
-                  />
-                  <SidebarNavItem
-                    to="/influencer/profile"
-                    icon={UserCog}
-                    label="Edit Profile"
                     expanded={expanded}
                     onClick={onNavigate}
                   />
@@ -337,6 +356,13 @@ function SidebarContent({
                     expanded={expanded}
                     onClick={onNavigate}
                   />
+                  <SidebarNavItem
+                    to="/subscription/activate"
+                    icon={CreditCard}
+                    label="Subscription"
+                    expanded={expanded}
+                    onClick={onNavigate}
+                  />
                 </>
               )}
 
@@ -346,7 +372,14 @@ function SidebarContent({
                     to="/admin"
                     end
                     icon={LayoutDashboard}
-                    label="Admin Overview"
+                    label="Admin Dashboard"
+                    expanded={expanded}
+                    onClick={onNavigate}
+                  />
+                  <SidebarNavItem
+                    to="/admin/logs"
+                    icon={ClipboardList}
+                    label="Creator Logs"
                     expanded={expanded}
                     onClick={onNavigate}
                   />
@@ -399,10 +432,6 @@ function SidebarContent({
 
       {/* Footer Area */}
       <div className="shrink-0 space-y-2.5 border-t border-sidebar-border p-3">
-        <div className={cn(!expanded && "flex justify-center")}>
-          <ThemeToggle compact={!expanded} />
-        </div>
-
         {!isAuthenticated ? (
           expanded ? (
             <div className="space-y-2 pt-1">
@@ -415,7 +444,7 @@ function SidebarContent({
                   Join as Creator
                 </p>
                 <p className="mt-0.5 whitespace-nowrap text-[11px] text-muted-foreground">
-                  One-time ₹999 verified listing
+                  ₹999/month verified listing
                 </p>
               </Link>
               <div className="grid grid-cols-2 gap-2">
@@ -569,6 +598,31 @@ export default function MainLayout() {
           <div className="flex items-center gap-2">
             {isAuthenticated ? (
               <>
+                {/* Glassy Logged-In Role Pill (Left of Bell Icon) */}
+                <span
+                  className={cn(
+                    "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[11px] font-semibold tracking-wide backdrop-blur-xl select-none",
+                    "shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]",
+                    user?.role === ROLES.ADMIN
+                      ? "border-amber-500/35 bg-amber-500/12 text-amber-700 dark:border-amber-400/30 dark:bg-gradient-to-b dark:from-amber-400/[0.16] dark:to-amber-500/[0.06] dark:text-amber-200 dark:shadow-[0_4px_14px_rgba(245,158,11,0.18),inset_0_1px_0_rgba(255,255,255,0.24)]"
+                      : user?.role === ROLES.INFLUENCER
+                      ? "border-indigo-500/35 bg-indigo-500/12 text-indigo-700 dark:border-indigo-400/35 dark:bg-gradient-to-b dark:from-indigo-400/[0.18] dark:to-violet-500/[0.08] dark:text-indigo-200 dark:shadow-[0_4px_14px_rgba(99,102,241,0.22),inset_0_1px_0_rgba(255,255,255,0.24)]"
+                      : "border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:border-emerald-400/30 dark:bg-gradient-to-b dark:from-emerald-400/[0.16] dark:to-emerald-500/[0.06] dark:text-emerald-200 dark:shadow-[0_4px_14px_rgba(16,185,129,0.18),inset_0_1px_0_rgba(255,255,255,0.24)]"
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "h-1.5 w-1.5 rounded-full",
+                      user?.role === ROLES.ADMIN
+                        ? "bg-amber-500 dark:bg-amber-400"
+                        : user?.role === ROLES.INFLUENCER
+                        ? "bg-indigo-500 dark:bg-indigo-400"
+                        : "bg-emerald-500 dark:bg-emerald-400"
+                    )}
+                  />
+                  <span>{roleLabel}</span>
+                </span>
+
                 <NotificationPopover />
 
                 <DropdownMenu>

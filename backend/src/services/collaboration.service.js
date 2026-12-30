@@ -89,6 +89,12 @@ export async function saveInfluencer(userId, influencerId) {
     { $addToSet: { savedInfluencers: influencer._id } }
   );
 
+  import("./vectorStore.service.js")
+    .then((m) =>
+      m.scheduleBusinessVectorSync({ userId, scopes: ["saved"], delayMs: 400 })
+    )
+    .catch(() => {});
+
   return { saved: true };
 }
 
@@ -97,6 +103,12 @@ export async function unsaveInfluencer(userId, influencerId) {
     { _id: userId },
     { $pull: { savedInfluencers: influencerId } }
   );
+
+  import("./vectorStore.service.js")
+    .then((m) =>
+      m.scheduleBusinessVectorSync({ userId, scopes: ["saved"], delayMs: 400 })
+    )
+    .catch(() => {});
 
   return { saved: false };
 }
@@ -116,6 +128,11 @@ export async function toggleSavedInfluencer(userId, influencerId) {
       { _id: userId },
       { $pull: { savedInfluencers: influencerId } }
     );
+    import("./vectorStore.service.js")
+      .then((m) =>
+        m.scheduleBusinessVectorSync({ userId, scopes: ["saved"], delayMs: 400 })
+      )
+      .catch(() => {});
     return { saved: false };
   }
 
@@ -283,7 +300,18 @@ export async function createCollaborationRequest(userId, payload) {
     strict: false,
   }).catch(() => {});
   import("./vectorStore.service.js")
-    .then((m) => m.syncBusinessPrivateChunks(userId))
+    .then((m) => {
+      m.scheduleBusinessVectorSync({
+        userId,
+        scopes: ["collaborations", "messages"],
+        delayMs: 400,
+      });
+      m.scheduleInfluencerVectorSync({
+        influencerId: influencer._id,
+        scopes: ["requests", "messages", "insights"],
+        delayMs: 400,
+      });
+    })
     .catch(() => {});
 
   return {
@@ -351,7 +379,7 @@ export async function listMyCollaborationRequests(
     .populate({
       path: "influencerId",
       select:
-        "displayName avatarUrl location promotionModes startingPriceINR responseStats chatSettings isVerified",
+        "displayName avatarUrl location promotionModes responseStats chatSettings isVerified",
     })
     .lean();
 
@@ -555,7 +583,18 @@ export async function updateCollaborationStatus(
   }
 
   import("./vectorStore.service.js")
-    .then((m) => m.syncBusinessPrivateChunks(request.userId))
+    .then((m) => {
+      m.scheduleBusinessVectorSync({
+        userId: request.userId,
+        scopes: ["collaborations", "messages"],
+        delayMs: 400,
+      });
+      m.scheduleInfluencerVectorSync({
+        influencerId: request.influencerId,
+        scopes: ["requests", "messages"],
+        delayMs: 400,
+      });
+    })
     .catch(() => {});
 
   return {
@@ -618,7 +657,7 @@ export async function getCollaborationRequestById(
     .populate({
       path: "influencerId",
       select:
-        "displayName avatarUrl location promotionModes startingPriceINR responseStats chatSettings isVerified",
+        "displayName avatarUrl location promotionModes responseStats chatSettings isVerified",
     })
     .populate("userId", "name email");
 
@@ -691,6 +730,14 @@ export async function updateCollaborationPrivateStatus(
   }
 
   await request.save();
+
+  import("./vectorStore.service.js")
+    .then((m) =>
+      m.scheduleBusinessVectorSync(actorUserId, {
+        scopes: ["collaborations"],
+      })
+    )
+    .catch(() => {});
 
   return { request };
 }

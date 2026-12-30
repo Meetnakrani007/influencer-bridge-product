@@ -12,13 +12,14 @@ import {
   Mail,
   ShieldCheck,
 } from "lucide-react";
-import { useAuth } from "@/context/AuthContext";
+import { getHomePathForUser, useAuth } from "@/context/AuthContext";
 import { authService } from "@/services/auth.service";
 import { getApiErrorMessage } from "@/utils/formatters";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import AuthModeToggle from "@/components/auth/AuthModeToggle";
+import GoogleAuthButton from "@/components/auth/GoogleAuthButton";
 import { FadeUp } from "@/components/common/MotionPrimitives";
 
 export default function LoginPage() {
@@ -52,13 +53,12 @@ export default function LoginPage() {
 
   const finishRedirect = (signedInUser, message = "Welcome back!") => {
     toast.success(message);
+    const defaultPath = getHomePathForUser(signedInUser);
     const destination =
-      fromPath ||
-      (signedInUser?.role === "ADMIN"
-        ? "/admin"
-        : signedInUser?.role === "INFLUENCER"
-        ? "/influencer/dashboard"
-        : "/");
+      signedInUser?.role === "INFLUENCER" &&
+      defaultPath === "/subscription/activate"
+        ? defaultPath
+        : fromPath || defaultPath;
     navigate(destination, { replace: true });
   };
 
@@ -77,6 +77,14 @@ export default function LoginPage() {
       }
       finishRedirect(result?.user);
     } catch (err) {
+      if (err?.response?.data?.code === "EMAIL_NOT_VERIFIED") {
+        toast("Please verify your email address first.");
+        navigate(
+          `/verify-email-sent?email=${encodeURIComponent(email.trim())}`,
+          { replace: true }
+        );
+        return;
+      }
       setErrorMsg(getApiErrorMessage(err, "Invalid email or password"));
     } finally {
       setSubmitting(false);
@@ -164,6 +172,25 @@ export default function LoginPage() {
                 <span>{errorMsg}</span>
               </div>
             )}
+
+            <GoogleAuthButton
+              role="business"
+              onSuccess={(u) => finishRedirect(u, "Signed in with Google!")}
+              onNeedsVerification={(res) => {
+                const targetEmail = res?.user?.email || email.trim();
+                toast.success("Check your email to verify your account.");
+                navigate(
+                  `/verify-email-sent?email=${encodeURIComponent(targetEmail)}`,
+                  { replace: true }
+                );
+              }}
+            />
+
+            <div className="flex items-center gap-3 text-[11px] uppercase tracking-wider text-slate-400">
+              <span className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
+              <span>or continue with</span>
+              <span className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
+            </div>
 
             <form onSubmit={handleSubmitCredentials} className="space-y-4">
               <div className="space-y-1.5">

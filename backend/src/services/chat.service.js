@@ -332,6 +332,27 @@ export async function sendMessage(
     message,
   });
 
+  if (conv.influencerProfileId || conv.userId) {
+    import("./vectorStore.service.js")
+      .then((m) => {
+        if (conv.influencerProfileId) {
+          m.scheduleInfluencerVectorSync({
+            influencerId: conv.influencerProfileId,
+            scopes: ["messages"],
+            delayMs: 2000,
+          });
+        }
+        if (conv.userId) {
+          m.scheduleBusinessVectorSync({
+            userId: conv.userId,
+            scopes: ["messages"],
+            delayMs: 2000,
+          });
+        }
+      })
+      .catch(() => {});
+  }
+
   return {
     message,
     conversation: {
@@ -365,6 +386,28 @@ export async function markConversationRead(conversationId, userId) {
     conv.unreadCountInfluencer = 0;
   }
   await conv.save();
+
+  if (callerRole === "INFLUENCER" && conv.influencerProfileId) {
+    import("./vectorStore.service.js")
+      .then((m) =>
+        m.scheduleInfluencerVectorSync({
+          influencerId: conv.influencerProfileId,
+          scopes: ["messages"],
+          delayMs: 1000,
+        })
+      )
+      .catch(() => {});
+  } else if (callerRole === "BUSINESS" && conv.userId) {
+    import("./vectorStore.service.js")
+      .then((m) =>
+        m.scheduleBusinessVectorSync({
+          userId: conv.userId,
+          scopes: ["messages"],
+          delayMs: 1000,
+        })
+      )
+      .catch(() => {});
+  }
 
   return { conversationId: conv._id, unreadCount: 0 };
 }
@@ -511,6 +554,27 @@ export async function deleteConversationForUser(conversationId, userId) {
     emitToUser(businessUserId, "collaboration:deleted", deletePayload);
     emitToUser(influencerUserId, "collaboration:deleted", deletePayload);
 
+    if (conv.influencerProfileId || businessUserId) {
+      import("./vectorStore.service.js")
+        .then((m) => {
+          if (conv.influencerProfileId) {
+            m.scheduleInfluencerVectorSync({
+              influencerId: conv.influencerProfileId,
+              scopes: ["requests", "messages"],
+              delayMs: 400,
+            });
+          }
+          if (businessUserId) {
+            m.scheduleBusinessVectorSync({
+              userId: businessUserId,
+              scopes: ["collaborations", "messages"],
+              delayMs: 400,
+            });
+          }
+        })
+        .catch(() => {});
+    }
+
     return {
       conversationId: convIdStr,
       requestId: requestIdStr,
@@ -623,6 +687,28 @@ export async function deleteConversationForUser(conversationId, userId) {
   };
   emitToUser(userId, "conversation:deleted", selfDeletePayload);
   emitToUser(userId, "collaboration:deleted", selfDeletePayload);
+
+  if (isInfluencer && conv.influencerProfileId) {
+    import("./vectorStore.service.js")
+      .then((m) =>
+        m.scheduleInfluencerVectorSync({
+          influencerId: conv.influencerProfileId,
+          scopes: ["requests", "messages"],
+          delayMs: 400,
+        })
+      )
+      .catch(() => {});
+  } else if (!isInfluencer && businessUserId) {
+    import("./vectorStore.service.js")
+      .then((m) =>
+        m.scheduleBusinessVectorSync({
+          userId: businessUserId,
+          scopes: ["collaborations", "messages"],
+          delayMs: 400,
+        })
+      )
+      .catch(() => {});
+  }
 
   return {
     conversationId: convIdStr,

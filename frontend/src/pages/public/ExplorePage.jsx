@@ -62,7 +62,6 @@ export default function ExplorePage() {
       city: searchParams.get("city") || "",
       niche: searchParams.get("niche") || "",
       promotionMode: searchParams.get("promotionMode") || "",
-      maxPriceINR: searchParams.get("maxPriceINR") || "",
       minFollowers: searchParams.get("minFollowers") || "",
       verifiedOnly: searchParams.get("verifiedOnly") === "true",
       fastRespondersOnly: searchParams.get("fastRespondersOnly") === "true",
@@ -78,7 +77,6 @@ export default function ExplorePage() {
     city: filters.city,
     niche: filters.niche,
     promotionMode: filters.promotionMode || "ALL",
-    maxPriceINR: filters.maxPriceINR,
     minFollowers: filters.minFollowers,
   });
 
@@ -98,7 +96,6 @@ export default function ExplorePage() {
         city: filters.city,
         niche: filters.niche,
         promotionMode: filters.promotionMode || "ALL",
-        maxPriceINR: filters.maxPriceINR,
         minFollowers: filters.minFollowers,
       });
     }
@@ -174,7 +171,6 @@ export default function ExplorePage() {
         city: filters.city || undefined,
         niche: filters.niche || undefined,
         promotionMode: filters.promotionMode || undefined,
-        maxPriceINR: filters.maxPriceINR || undefined,
         minFollowers: filters.minFollowers || undefined,
         verifiedOnly: filters.verifiedOnly ? "true" : undefined,
         fastRespondersOnly: filters.fastRespondersOnly ? "true" : undefined,
@@ -233,7 +229,6 @@ export default function ExplorePage() {
       city: draft.city.trim(),
       niche: draft.niche.trim(),
       promotionMode: draft.promotionMode === "ALL" ? "" : draft.promotionMode,
-      maxPriceINR: draft.maxPriceINR,
       minFollowers: draft.minFollowers,
     });
     setDrawerOpen(false);
@@ -249,7 +244,6 @@ export default function ExplorePage() {
     filters.city,
     filters.niche,
     filters.promotionMode,
-    filters.maxPriceINR,
     filters.minFollowers,
   ].filter(Boolean).length;
 
@@ -283,13 +277,6 @@ export default function ExplorePage() {
       key: "promotionMode",
       label: PROMOTION_MODE_LABELS[filters.promotionMode] || filters.promotionMode,
       onRemove: () => updateFilters({ promotionMode: "" }),
-    });
-  }
-  if (filters.maxPriceINR) {
-    activeChips.push({
-      key: "maxPriceINR",
-      label: `Under ${formatINR(filters.maxPriceINR)}`,
-      onRemove: () => updateFilters({ maxPriceINR: "" }),
     });
   }
   if (filters.minFollowers) {
@@ -506,7 +493,7 @@ export default function ExplorePage() {
             No creators matched your filters
           </h3>
           <p className="max-w-sm text-xs text-muted-foreground">
-            Try clearing a filter or raising your budget to explore more creators.
+            Try clearing a filter to explore more creators.
           </p>
           <Button variant="outline" size="sm" onClick={handleResetAll}>
             Reset Filters
@@ -559,7 +546,7 @@ export default function ExplorePage() {
           <SheetHeader className="border-b border-border">
             <SheetTitle>Filter Creators</SheetTitle>
             <SheetDescription>
-              Narrow results by city, niche, campaign mode, budget, and reach.
+              Narrow results by city, niche, campaign mode, and reach.
             </SheetDescription>
           </SheetHeader>
 
@@ -610,22 +597,6 @@ export default function ExplorePage() {
                   ))}
                 </SelectContent>
               </Select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="drawer-budget" className="text-xs font-medium">
-                Max Starting Budget (₹)
-              </Label>
-              <Input
-                id="drawer-budget"
-                type="number"
-                min={0}
-                value={draft.maxPriceINR}
-                onChange={(e) =>
-                  setDraft((d) => ({ ...d, maxPriceINR: e.target.value }))
-                }
-                placeholder="e.g., 15000"
-              />
             </div>
 
             <div className="space-y-1.5">

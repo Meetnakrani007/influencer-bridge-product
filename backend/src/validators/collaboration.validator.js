@@ -37,7 +37,14 @@ export const createCollaborationRequestSchema = z.object({
       .max(1500),
     promotionMode: z.enum(["PHYSICAL_VISIT", "ONLINE"]),
     budgetINR: z.coerce.number().min(0).optional().nullable(),
-    targetDate: z.coerce.date().optional().nullable(),
+    targetDate: z.coerce
+      .date()
+      .refine(
+        (d) => d.getUTCFullYear() >= 2020 && d.getUTCFullYear() <= 2099,
+        "Target date must use a valid 4-digit year (2020-2099)"
+      )
+      .optional()
+      .nullable(),
     expectedTime: z
       .string()
       .trim()

@@ -25,7 +25,6 @@ export const PROMOTION_MODE_LABELS = {
 
 export const SORT_OPTIONS = [
   { value: "followers_desc", label: "Most Followers" },
-  { value: "price_asc", label: "Lowest Price" },
   { value: "fastest_response", label: "Fastest Response" },
   { value: "newest", label: "Newest Added" },
 ];

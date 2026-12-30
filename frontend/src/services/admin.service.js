@@ -53,4 +53,69 @@ export const adminService = {
     );
     return data.data;
   },
+
+  async getGlobalPricing() {
+    const { data } = await api.get("/admin/pricing/global");
+    return data.data;
+  },
+
+  async updateGlobalPricing(defaultInfluencerMonthlyPrice) {
+    const { data } = await api.patch("/admin/pricing/global", {
+      defaultInfluencerMonthlyPrice,
+    });
+    return data.data;
+  },
+
+  async updateCustomPrice(influencerId, payload) {
+    const { data } = await api.patch(
+      `/admin/influencers/${influencerId}/custom-price`,
+      payload
+    );
+    return data.data;
+  },
+
+  async getDashboardOverview(month) {
+    const { data } = await api.get("/admin/dashboard/overview", {
+      params: month ? { month } : undefined,
+    });
+    return data.data;
+  },
+
+  async getDashboardCreators(params = {}) {
+    const cleanParams = Object.fromEntries(
+      Object.entries(params).filter(
+        ([, v]) => v !== undefined && v !== null && v !== ""
+      )
+    );
+    const { data } = await api.get("/admin/dashboard/creators", {
+      params: cleanParams,
+    });
+    return data.data;
+  },
+
+  async getInfluencerLogs(influencerId) {
+    const { data } = await api.get(`/admin/logs/influencers/${influencerId}`);
+    return data.data;
+  },
+
+  async recomputeLogs(month) {
+    const { data } = await api.post(
+      "/admin/logs/recompute",
+      month ? { month } : {}
+    );
+    return data.data;
+  },
+
+  async getBotStats() {
+    const { data } = await api.get("/admin/bot/stats");
+    return data.data;
+  },
+
+  async reindexBotVectors(monthKey) {
+    const { data } = await api.post(
+      "/admin/bot/reindex",
+      monthKey ? { monthKey } : {}
+    );
+    return data.data;
+  },
 };

@@ -4,21 +4,15 @@ import { AnimatePresence, motion, useMotionValue } from "framer-motion";
 import {
   ArrowDown,
   ArrowUpRight,
-  BadgeCheck,
-  MapPin,
+  Plus,
   Send,
+  Sparkles,
   User,
   X,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
-import { searchService } from "@/services/search.service";
-import {
-  capitalizeWords,
-  formatFollowers,
-  formatINR,
-  getApiErrorMessage,
-} from "@/utils/formatters";
-import { normalizeCreator } from "@/utils/normalizeCreator";
+import { useBridgeBot } from "@/context/BridgeBotContext";
+import BotMessageRenderer from "@/components/BotMessageRenderer";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -35,20 +29,37 @@ function BridgeBotMark({ className = "h-7 w-7" }) {
       aria-hidden="true"
     >
       <defs>
-        <linearGradient id="bb_grad" x1="4" y1="4" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+        <linearGradient
+          id="bb_grad"
+          x1="4"
+          y1="4"
+          x2="32"
+          y2="32"
+          gradientUnits="userSpaceOnUse"
+        >
           <stop stopColor="#A5B4FC" />
           <stop offset="1" stopColor="#C4B5FD" />
         </linearGradient>
       </defs>
-      {/* Antenna dot */}
       <circle cx="18" cy="6.5" r="2" fill="#34D399" />
-      <path d="M18 8.5V12" stroke="url(#bb_grad)" strokeWidth="2" strokeLinecap="round" />
-      {/* Bot head */}
-      <rect x="7" y="12" width="22" height="16" rx="6" stroke="url(#bb_grad)" strokeWidth="2.2" fill="rgba(99,102,241,0.18)" />
-      {/* Eyes */}
+      <path
+        d="M18 8.5V12"
+        stroke="url(#bb_grad)"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+      <rect
+        x="7"
+        y="12"
+        width="22"
+        height="16"
+        rx="6"
+        stroke="url(#bb_grad)"
+        strokeWidth="2.2"
+        fill="rgba(99,102,241,0.18)"
+      />
       <circle cx="14" cy="19" r="2" fill="#F8FAFC" />
       <circle cx="22" cy="19" r="2" fill="#F8FAFC" />
-      {/* Bridge smile arch */}
       <path
         d="M12.5 24.2C14.2 22.1 21.8 22.1 23.5 24.2"
         stroke="#A5B4FC"
@@ -79,16 +90,6 @@ function TypingDots() {
   );
 }
 
-const createWelcomeMessage = () => ({
-  id: "welcome",
-  role: "assistant",
-  text: "Hi! I'm BridgeBot. Ask me to find creators by city, niche, or budget—or ask any question about InfluencerBridge.",
-  createdAt: Date.now(),
-  influencers: [],
-  matched: null,
-  showExploreLink: false,
-});
-
 function clampOffset(pos, width, height) {
   const maxLeft = -Math.max(0, width - 88);
   const maxTop = -Math.max(0, height - 88);
@@ -111,15 +112,15 @@ function loadSavedPosition() {
 
 export default function FloatingAiBot() {
   const { isAuthenticated } = useAuth();
+  const { messages, isLoading, sendMessage, clearChat, roleConfig } =
+    useBridgeBot();
   const location = useLocation();
   const navigate = useNavigate();
   const { pathname } = location;
 
   const [open, setOpen] = useState(false);
   const [orbHovered, setOrbHovered] = useState(false);
-  const [messages, setMessages] = useState([createWelcomeMessage()]);
   const [input, setInput] = useState("");
-  const [loading, setLoading] = useState(false);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
   const endRef = useRef(null);
   const scrollRef = useRef(null);
@@ -141,9 +142,9 @@ export default function FloatingAiBot() {
     pathname.startsWith("/messages") ||
     pathname.startsWith("/login") ||
     pathname.startsWith("/register") ||
+    pathname.startsWith("/join") ||
     pathname.startsWith("/influencer/register");
 
-  // Close popover tooltip on route change & clear drag timer on unmount
   useEffect(() => {
     setOrbHovered(false);
   }, [pathname]);
@@ -156,7 +157,6 @@ export default function FloatingAiBot() {
     };
   }, []);
 
-  // Keep dragged position inside viewport on resize
   useEffect(() => {
     const handleResize = () => {
       const clamped = clampOffset(
@@ -183,7 +183,7 @@ export default function FloatingAiBot() {
       });
       return () => cancelAnimationFrame(raf);
     }
-  }, [messages, loading, open, isAuthenticated]);
+  }, [messages, isLoading, open, isAuthenticated]);
 
   // Prevent scroll-chaining to the underlying page when cursor is inside the popover
   useEffect(() => {
@@ -235,7 +235,6 @@ export default function FloatingAiBot() {
   const updatePopoverOrientation = () => {
     const currY = y.get();
     const currX = x.get();
-    // Anchor starts at bottom-6 right-6 (24px inset). Flip if orb moved into top/left half.
     setOpenDownward(Math.abs(currY) > window.innerHeight * 0.55);
     setOpenRightward(Math.abs(currX) > window.innerWidth * 0.55);
   };
@@ -251,70 +250,21 @@ export default function FloatingAiBot() {
     setOpen((prev) => !prev);
   };
 
-  const sendPrompt = async (promptText) => {
-    const clean = promptText.trim();
-    if (!isAuthenticated || clean.length < 2 || loading) return;
-
-    const userMsg = {
-      id: `u_${Date.now()}`,
-      role: "user",
-      text: clean,
-      createdAt: Date.now(),
-    };
-    setMessages((prev) => [...prev, userMsg]);
-    setInput("");
-    setLoading(true);
-
-    try {
-      const data = await searchService.chatSearch({ query: clean, limit: 5 });
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `a_${Date.now()}`,
-          role: "assistant",
-          text:
-            data?.assistantMessage ||
-            "I could not find any registered creators matching those exact details. Try adjusting your city, budget, or browse all creators.",
-          createdAt: Date.now(),
-          influencers: data?.influencers || [],
-          matched: Boolean(data?.matched),
-          showExploreLink: Boolean(data?.showExploreLink),
-        },
-      ]);
-    } catch (err) {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `e_${Date.now()}`,
-          role: "assistant",
-          text: getApiErrorMessage(
-            err,
-            "I could not complete that search right now. Please try again."
-          ),
-          createdAt: Date.now(),
-          influencers: [],
-          matched: false,
-          showExploreLink: false,
-        },
-      ]);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleSubmit = (e) => {
     e.preventDefault();
-    sendPrompt(input);
+    const clean = input.trim();
+    if (!clean || isLoading) return;
+    setInput("");
+    sendMessage(clean);
   };
 
   const handleExpandFullPage = () => {
     setOpen(false);
-    navigate("/bot", { state: { messages } });
+    navigate("/bot");
   };
 
   return (
     <>
-      {/* Full-viewport invisible drag constraints box */}
       <div
         ref={constraintsRef}
         className="pointer-events-none fixed inset-4 z-40"
@@ -354,7 +304,6 @@ export default function FloatingAiBot() {
         }}
         className="fixed bottom-6 right-6 z-50"
       >
-        {/* Smart-Positioned Chat Popover */}
         <AnimatePresence>
           {open && (
             <motion.div
@@ -364,42 +313,59 @@ export default function FloatingAiBot() {
               exit={{ opacity: 0, y: openDownward ? -8 : 10, scale: 0.95 }}
               transition={{ type: "spring", stiffness: 360, damping: 28 }}
               onPointerDownCapture={(e) => e.stopPropagation()}
-              className={`absolute flex w-[390px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden overscroll-contain rounded-2xl border border-border bg-card shadow-2xl shadow-black/50 ${
+              className={`absolute flex w-[430px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden overscroll-contain rounded-2xl border border-border bg-card shadow-2xl shadow-black/50 ${
                 isAuthenticated
-                  ? "h-[min(560px,calc(100vh-7rem))] max-h-[calc(100vh-6rem)]"
+                  ? "h-[min(580px,calc(100vh-7rem))] max-h-[calc(100vh-6rem)]"
                   : "h-auto max-h-[calc(100vh-6rem)]"
               } ${openDownward ? "top-17" : "bottom-17"} ${
                 openRightward ? "left-0" : "right-0"
               }`}
             >
-              {/* Pinned Header */}
+              {/* Pinned Unified Header with Exact Role Mode Badge */}
               <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-gradient-to-r from-indigo-500/12 via-violet-500/10 to-transparent px-4 py-3">
                 <div className="flex min-w-0 items-center gap-2.5">
                   <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-indigo-500/20">
                     <BridgeBotMark className="h-6 w-6" />
                   </div>
-                  <div className="flex min-w-0 items-center gap-2">
-                    <h3 className="truncate font-heading text-sm font-semibold text-foreground">
-                      BridgeBot
-                    </h3>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 px-2 py-0.5 text-[10px] font-medium text-emerald-500 dark:text-emerald-400">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                      Online
-                    </span>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <h3 className="truncate font-heading text-sm font-semibold text-foreground">
+                        BridgeBot
+                      </h3>
+                    </div>
+                    {isAuthenticated && (
+                      <span
+                        className={`mt-0.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${roleConfig.badgeCls}`}
+                      >
+                        <Sparkles className="h-2.5 w-2.5 shrink-0" />
+                        <span className="truncate">{roleConfig.badge}</span>
+                      </span>
+                    )}
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1">
+                <div className="flex shrink-0 items-center gap-1">
                   {isAuthenticated && (
-                    <button
-                      type="button"
-                      onClick={handleExpandFullPage}
-                      aria-label="Open full BridgeBot chat"
-                      className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                    >
-                      <span className="hidden sm:inline">Expand</span>
-                      <ArrowUpRight className="h-3.5 w-3.5" />
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={clearChat}
+                        aria-label="Start new BridgeBot chat"
+                        title="New Chat"
+                        className="inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleExpandFullPage}
+                        aria-label="Open full BridgeBot chat"
+                        className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                      >
+                        <span className="hidden sm:inline">Expand</span>
+                        <ArrowUpRight className="h-3.5 w-3.5" />
+                      </button>
+                    </>
                   )}
                   <button
                     type="button"
@@ -422,8 +388,8 @@ export default function FloatingAiBot() {
                       Sign in to use BridgeBot
                     </h4>
                     <p className="text-xs leading-relaxed text-muted-foreground">
-                      Log in or create a free account to chat with BridgeBot and find
-                      registered creators faster.
+                      Sign in or create a free account to chat with your
+                      role-powered BridgeBot assistant.
                     </p>
                   </div>
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -431,122 +397,113 @@ export default function FloatingAiBot() {
                       to="/login"
                       state={{ from: location }}
                       onClick={() => setOpen(false)}
-                      className={buttonVariants({ variant: "outline", size: "default" })}
+                      className={buttonVariants({
+                        variant: "outline",
+                        size: "default",
+                      })}
                     >
                       Sign In
                     </Link>
                     <Link
-                      to="/register"
+                      to="/join"
                       state={{ from: location }}
                       onClick={() => setOpen(false)}
-                      className={buttonVariants({ variant: "primary", size: "default" })}
+                      className={buttonVariants({
+                        variant: "primary",
+                        size: "default",
+                      })}
                     >
-                      Create Free Account
+                      Create Account
                     </Link>
                   </div>
                 </div>
               ) : (
                 <>
-                  {/* Scrollable Message Stream */}
+                  {/* Scrollable Unified Message Stream */}
                   <div className="relative flex-1 min-h-0">
                     <div
                       ref={scrollRef}
                       onScroll={handleMessageScroll}
-                      className="h-full overflow-y-auto overscroll-contain scroll-smooth px-4 py-3 space-y-3"
+                      className="h-full overflow-y-auto overscroll-contain scroll-smooth px-3.5 py-3 space-y-3"
                     >
-                      {messages.map((msg) => {
-                        const isUser = msg.role === "user";
+                      {messages.length === 0 ? (
+                        <div className="flex h-full flex-col justify-center space-y-4 py-4">
+                          <div className="space-y-2 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-4 text-center dark:border-white/10 dark:bg-white/[0.03]">
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10.5px] font-semibold ${roleConfig.badgeCls}`}
+                            >
+                              <Sparkles className="h-3 w-3" />
+                              {roleConfig.badge}
+                            </span>
+                            <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                              {roleConfig.instruction}
+                            </p>
+                          </div>
 
-                        if (isUser) {
-                          return (
-                            <div key={msg.id} className="flex flex-col items-end gap-1">
-                              <div className="flex w-full items-end justify-end gap-2">
-                                <div className="w-fit max-w-[80%] rounded-2xl rounded-br-sm bg-gradient-to-br from-indigo-500 to-indigo-600 px-3.5 py-2.5 text-xs leading-relaxed text-white shadow-sm">
-                                  {msg.text}
+                          <div className="grid grid-cols-1 gap-2">
+                            {roleConfig.hints.map((hint) => (
+                              <button
+                                key={hint}
+                                type="button"
+                                onClick={() => sendMessage(hint)}
+                                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-xs font-medium text-slate-700 transition-colors hover:border-indigo-400/50 hover:bg-indigo-50/70 hover:text-indigo-700 dark:border-white/12 dark:bg-white/[0.04] dark:text-slate-200 dark:hover:border-indigo-400/50 dark:hover:bg-indigo-500/15 dark:hover:text-white"
+                              >
+                                {hint}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      ) : (
+                        messages.map((msg) => {
+                          if (msg.role === "user") {
+                            return (
+                              <div
+                                key={msg.id}
+                                className="flex flex-col items-end gap-1"
+                              >
+                                <div className="flex w-full items-end justify-end gap-2">
+                                  <div className="w-fit max-w-[82%] rounded-2xl rounded-br-sm bg-gradient-to-br from-indigo-500 to-indigo-600 px-3.5 py-2 text-xs leading-relaxed text-white shadow-sm">
+                                    {msg.text}
+                                  </div>
+                                  <div className="flex size-6 shrink-0 items-center justify-center rounded-full border border-border bg-inset text-muted-foreground">
+                                    <User className="h-3.5 w-3.5" />
+                                  </div>
                                 </div>
-                                <div className="flex size-6 shrink-0 items-center justify-center rounded-full border border-border bg-inset text-muted-foreground">
-                                  <User className="h-3.5 w-3.5" />
+                                <span className="pr-8 text-[10px] text-muted-foreground tabular-nums">
+                                  {formatBubbleTime(msg.createdAt)}
+                                </span>
+                              </div>
+                            );
+                          }
+
+                          return (
+                            <div
+                              key={msg.id}
+                              className="flex flex-col items-start gap-1"
+                            >
+                              <div className="flex w-full items-start gap-2">
+                                <div className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-lg border border-indigo-500/25 bg-indigo-500/15">
+                                  <BridgeBotMark className="h-4 w-4" />
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <BotMessageRenderer
+                                    text={msg.text}
+                                    sources={msg.sources}
+                                    creators={msg.creators}
+                                    onCreatorClick={() => setOpen(false)}
+                                    widget
+                                  />
                                 </div>
                               </div>
-                              <span className="pr-8 text-[10px] text-muted-foreground tabular-nums">
+                              <span className="pl-8 text-[10px] text-muted-foreground tabular-nums">
                                 {formatBubbleTime(msg.createdAt)}
                               </span>
                             </div>
                           );
-                        }
+                        })
+                      )}
 
-                        return (
-                          <div key={msg.id} className="flex flex-col items-start gap-2">
-                            <div className="flex w-full items-end gap-2">
-                              <div className="flex size-6 shrink-0 items-center justify-center rounded-lg border border-indigo-500/25 bg-indigo-500/15">
-                                <BridgeBotMark className="h-4 w-4" />
-                              </div>
-                              <div className="w-fit max-w-[80%] space-y-2 rounded-2xl rounded-bl-sm border border-border bg-inset px-3.5 py-2.5 text-xs leading-relaxed text-text-secondary">
-                                <p>{msg.text}</p>
-
-                                {msg.showExploreLink === true && (
-                                  <div>
-                                    <Link
-                                      to="/explore"
-                                      onClick={() => setOpen(false)}
-                                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
-                                    >
-                                      Browse All Creators →
-                                    </Link>
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                            <span className="pl-8 text-[10px] text-muted-foreground tabular-nums">
-                              {formatBubbleTime(msg.createdAt)}
-                            </span>
-
-                            {msg.influencers?.length > 0 && (
-                              <div className="w-full space-y-2 pl-8">
-                                {msg.influencers.map((rawInf) => {
-                                  const inf = normalizeCreator(rawInf);
-                                  if (!inf) return null;
-                                  return (
-                                  <Link
-                                    key={inf._id}
-                                    to={`/creators/${inf._id}`}
-                                    onClick={() => setOpen(false)}
-                                    className="block rounded-xl border border-border bg-background/70 p-2.5 transition-all hover:border-primary/40 hover:bg-muted/60"
-                                  >
-                                    <div className="flex items-start justify-between gap-2">
-                                      <div className="min-w-0">
-                                        <div className="flex items-center gap-1">
-                                          <span className="truncate text-xs font-semibold text-foreground">
-                                            {inf.displayName}
-                                          </span>
-                                          {inf.isVerified && (
-                                            <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
-                                          )}
-                                        </div>
-                                        <p className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
-                                          <MapPin className="h-3 w-3" />
-                                          {capitalizeWords(inf?.location?.city || "India")}
-                                        </p>
-                                      </div>
-                                      <div className="shrink-0 text-right tabular-nums">
-                                        <p className="text-[11px] font-bold text-foreground">
-                                          {formatFollowers(inf.maxFollowers)}
-                                        </p>
-                                        <p className="text-[10px] text-muted-foreground">
-                                          {formatINR(inf.startingPriceINR)}
-                                        </p>
-                                      </div>
-                                    </div>
-                                  </Link>
-                                  );
-                                })}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-
-                      {loading && (
+                      {isLoading && (
                         <div className="flex items-end gap-2">
                           <div className="flex size-6 shrink-0 items-center justify-center rounded-lg border border-indigo-500/25 bg-indigo-500/15">
                             <BridgeBotMark className="h-4 w-4" />
@@ -586,15 +543,15 @@ export default function FloatingAiBot() {
                     <Input
                       value={input}
                       onChange={(e) => setInput(e.target.value)}
-                      disabled={loading}
-                      placeholder="Ask BridgeBot..."
+                      disabled={isLoading}
+                      placeholder="Message BridgeBot..."
                       className="h-10 rounded-xl text-xs"
                     />
                     <Button
                       type="submit"
                       variant="ai"
                       size="icon-lg"
-                      disabled={loading || input.trim().length < 2}
+                      disabled={isLoading || input.trim().length < 1}
                       aria-label="Send message to BridgeBot"
                     >
                       <Send className="h-4 w-4" />
@@ -637,7 +594,6 @@ export default function FloatingAiBot() {
               <BridgeBotMark className="h-8 w-8" />
             )}
 
-            {/* Pulsing green online indicator */}
             {!open && (
               <span className="absolute -right-0.5 -top-0.5 flex h-3 w-3">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70" />

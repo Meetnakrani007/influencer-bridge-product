@@ -578,8 +578,9 @@ export default function MessagesPage() {
               <div className="p-8 text-center">
                 <MessageSquare className="mx-auto h-8 w-8 text-muted-foreground/50" />
                 <p className="mt-2 text-xs text-muted-foreground">
-                  No conversations yet. Send a promotion request to start
-                  chatting.
+                  {isBusinessUser
+                    ? "No conversations yet. Send a promotion request to start chatting."
+                    : "No conversations yet. Accept an incoming campaign request to start chatting with brands."}
                 </p>
               </div>
             ) : (

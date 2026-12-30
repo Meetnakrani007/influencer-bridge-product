@@ -130,9 +130,6 @@ export default function InfluencerCard({
             <Users className="h-3.5 w-3.5 text-muted-foreground" />
             {formatFollowers(influencer?.maxFollowers)}
           </span>
-          <span className="font-semibold text-foreground tabular-nums">
-            {formatINR(influencer?.startingPriceINR)}
-          </span>
         </div>
 
         <span

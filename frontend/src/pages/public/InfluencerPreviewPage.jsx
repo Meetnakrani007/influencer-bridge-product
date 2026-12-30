@@ -32,7 +32,7 @@ export default function InfluencerPreviewPage() {
                 Phase 7 Preview
               </Badge>
               <Badge variant="outline" className="text-xs">
-                One-time ₹999 Onboarding
+                ₹999 / month Verified Onboarding
               </Badge>
             </div>
             <CardTitle className="text-2xl font-bold tracking-tight sm:text-3xl">

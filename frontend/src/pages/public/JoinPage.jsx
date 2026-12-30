@@ -9,11 +9,11 @@ const BUSINESS_FEATURES = [
 ];
 
 const CREATOR_FEATURES = [
-  "Verified profile discovered across India",
+  "Verified profile discovered across India (30-day cycle)",
   "0% commission on every brand deal",
+  "Insights page to track approaches & logged deals",
   "Instant Chat or Accept-gated inbox control",
-  "Moderated inbox with 24-hr anti-spam rules",
-  "Featured search ranking for local brands",
+  "Auto-unverified & hidden if not renewed on expiry",
 ];
 
 export default function JoinPage() {
@@ -98,7 +98,7 @@ export default function JoinPage() {
             </span>
             <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white shadow-md shadow-indigo-500/30">
               <Sparkles className="h-3 w-3 shrink-0" />
-              <span>One-Time Pass</span>
+              <span>Monthly Pass</span>
             </span>
           </div>
 
@@ -116,7 +116,7 @@ export default function JoinPage() {
               ₹999
             </span>
             <span className="text-sm text-slate-500 dark:text-slate-400">
-              one-time listing
+              / month
             </span>
           </div>
 

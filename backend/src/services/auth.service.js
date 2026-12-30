@@ -375,7 +375,10 @@ export async function verifyEmailAndIssueTokens(rawToken) {
         const inf = await InfluencerProfile.findOne({ userId: user._id })
           .select("_id")
           .lean();
-        if (inf) await m.syncInfluencerPrivateChunks(inf._id);
+        if (inf) {
+          await m.syncInfluencerPrivateChunks(inf._id);
+          m.scheduleAdminVectorRefresh({ influencerId: inf._id });
+        }
       }
     })
     .catch(() => {});
@@ -1157,6 +1160,7 @@ export async function updateCurrentUser(userId, { name, phone, avatarUrl }) {
           m.syncCreatorPublicChunk(profile._id),
           m.syncInfluencerPrivateChunks(profile._id),
         ]);
+        m.scheduleAdminVectorRefresh({ influencerId: profile._id });
       }
     })
     .catch(() => {});

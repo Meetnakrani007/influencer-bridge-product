@@ -178,7 +178,6 @@ export default function AdminInfluencersPage() {
                   <th className="px-4 py-3 font-medium">Creator</th>
                   <th className="px-4 py-3 font-medium">City</th>
                   <th className="px-4 py-3 font-medium">Reach</th>
-                  <th className="px-4 py-3 font-medium">From</th>
                   <th className="px-4 py-3 font-medium">Source</th>
                   <th className="px-4 py-3 font-medium">Status</th>
                   <th className="px-4 py-3 text-right font-medium">Actions</th>
@@ -206,9 +205,6 @@ export default function AdminInfluencersPage() {
                     </td>
                     <td className="px-4 py-3.5 font-semibold tabular-nums text-foreground">
                       {formatFollowers(inf.maxFollowers)}
-                    </td>
-                    <td className="px-4 py-3.5 tabular-nums text-text-secondary">
-                      {formatINR(inf.startingPriceINR)}
                     </td>
                     <td className="px-4 py-3.5">
                       <Badge variant="secondary" className="text-[10px]">

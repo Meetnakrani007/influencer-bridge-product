@@ -119,7 +119,7 @@ export async function searchInfluencersByFilters(params) {
 
   const [items, totalItems] = await Promise.all([
     InfluencerProfile.find(filter)
-      .select("-profileEmbedding -embeddingText")
+      .select("-profileEmbedding -embeddingText -startingPriceINR")
       .sort(sort)
       .skip(skip)
       .limit(limit)
@@ -156,6 +156,7 @@ function sanitizePublicCreator(doc) {
   const clean = { ...doc };
   delete clean.profileEmbedding;
   delete clean.embeddingText;
+  delete clean.startingPriceINR;
   delete clean.vectorScore;
   delete clean.rawCosine;
   delete clean.matchReason;
@@ -186,7 +187,7 @@ async function fallbackKeywordSearch({ query, filters = {}, limit = 10 }) {
   });
 
   const items = await InfluencerProfile.find(filter)
-    .select("-profileEmbedding -embeddingText")
+    .select("-profileEmbedding -embeddingText -startingPriceINR")
     .sort({ maxFollowers: -1 })
     .limit(limit)
     .lean();
@@ -197,7 +198,7 @@ async function fallbackKeywordSearch({ query, filters = {}, limit = 10 }) {
     assistantMessage:
       items.length > 0
         ? `Found ${items.length} registered creator${items.length === 1 ? "" : "s"} matching your search.`
-        : "I could not find any registered creators matching those exact details. Try adjusting your city, budget, or browse all creators.",
+        : "No active verified creators match those exact details. Try clearing a filter to explore more creators.",
     influencers: items,
   });
 }
@@ -272,7 +273,7 @@ export async function searchInfluencersByChat({
           : Boolean(data.showExploreLink),
       assistantMessage:
         hadMatches && activeInfluencers.length === 0
-          ? "I could not find any registered creators matching those exact details. Try adjusting your city, budget, or browse all creators."
+          ? "No active verified creators match those exact details. Try clearing a filter to explore more creators."
           : data.assistantMessage,
     });
     setSearchCache(cacheKey, sanitized);

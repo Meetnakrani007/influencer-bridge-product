@@ -17,7 +17,6 @@ export default function FilterBar({ filters, onChange, onClear, disabled }) {
     filters.city ||
       filters.niche ||
       filters.promotionMode ||
-      filters.maxPriceINR ||
       filters.minFollowers ||
       filters.verifiedOnly ||
       filters.fastRespondersOnly ||
@@ -26,7 +25,7 @@ export default function FilterBar({ filters, onChange, onClear, disabled }) {
 
   return (
     <div className="rounded-xl border border-border bg-white p-3.5 shadow-2xs space-y-3">
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
         <Input
           placeholder="City (e.g. Surat)"
           value={filters.city || ""}
@@ -59,16 +58,6 @@ export default function FilterBar({ filters, onChange, onClear, disabled }) {
             <SelectItem value="ONLINE">Online</SelectItem>
           </SelectContent>
         </Select>
-
-        <Input
-          type="number"
-          min={0}
-          placeholder="Max Budget (₹)"
-          value={filters.maxPriceINR || ""}
-          disabled={disabled}
-          onChange={(e) => onChange({ maxPriceINR: e.target.value })}
-          className="h-9 text-xs tabular-nums"
-        />
 
         <Input
           type="number"

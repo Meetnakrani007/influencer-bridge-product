@@ -17,6 +17,10 @@ const subscriptionTransactionSchema = new mongoose.Schema(
       required: true,
       min: 1,
     },
+    amountPaise: {
+      type: Number,
+      default: null,
+    },
     currency: {
       type: String,
       default: "INR",
@@ -50,10 +54,24 @@ const subscriptionTransactionSchema = new mongoose.Schema(
       default: null,
       trim: true,
     },
+    gatewaySignature: {
+      type: String,
+      default: null,
+      select: false,
+    },
+    paidAt: {
+      type: Date,
+      default: null,
+    },
+    failureReason: {
+      type: String,
+      default: "",
+      trim: true,
+    },
     status: {
       type: String,
-      enum: ["created", "paid", "failed"],
-      default: "created",
+      enum: ["created", "pending", "paid", "failed"],
+      default: "pending",
     },
   },
   {

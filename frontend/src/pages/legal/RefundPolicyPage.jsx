@@ -26,14 +26,14 @@ export default function RefundPolicyPage() {
         <div className="space-y-5 text-sm leading-relaxed text-text-secondary">
           <section className="space-y-1.5">
             <h2 className="font-heading text-base font-semibold text-foreground">
-              1. One-Time ₹999 Verified Creator Listing Fee
+              1. Monthly ₹999 Verified Creator Subscription Fee
             </h2>
             <p>
-              Creator registration carries a one-time onboarding and verification
-              fee of ₹999 INR (inclusive of applicable platform processing). Because
-              your verified listing is activated immediately after payment
-              confirmation, the fee is generally non-refundable once the profile is
-              live.
+              Creator registration carries a monthly ₹999 verified listing
+              subscription (30-day cycle, inclusive of applicable platform
+              processing). Because your verified listing is activated immediately
+              after payment confirmation, the fee is generally non-refundable once
+              the profile is live.
             </p>
           </section>
 

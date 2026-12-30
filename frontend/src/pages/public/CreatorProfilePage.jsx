@@ -30,6 +30,8 @@ import { ROLES } from "@/constants/enums";
 import { influencerService } from "@/services/influencer.service";
 import { collaborationService } from "@/services/collaboration.service";
 import { outreachService } from "@/services/outreach.service";
+import { approachService } from "@/services/approach.service";
+import CreatorReviewsSection from "@/components/reviews/CreatorReviewsSection";
 import {
   buildWhatsAppUrl,
   capitalizeWords,
@@ -220,6 +222,9 @@ export default function CreatorProfilePage() {
   const handleDirectOutreach = (channel, href) => {
     if (!influencer?._id) return;
     outreachService.logClick({ influencerId: influencer._id, channel });
+    if (isAuthenticated && user?.role === ROLES.BUSINESS) {
+      approachService.recordApproach(influencer._id);
+    }
     if (href) {
       window.open(href, "_blank", "noopener,noreferrer");
     }
@@ -582,6 +587,9 @@ export default function CreatorProfilePage() {
               </div>
             )}
           </div>
+
+          {/* 5. Brand Reviews & Ratings Breakdown */}
+          <CreatorReviewsSection influencerId={influencer._id} />
         </div>
 
         {/* Right Sticky Booking Panel */}

@@ -282,7 +282,7 @@ function buildSeedAccounts(now) {
       role: ROLES.INFLUENCER,
       profile: {
         displayName: "Star Performer Creator",
-        bio: "High-converting creator with 4 self-logged deals and 4.75 avg rating.",
+        bio: "High-converting creator with 4 review-confirmed deals and 4.75 avg rating.",
         niches: ["fashion", "jewelry"],
         platforms: [{ name: "instagram", handle: "star_performer_creator", followers: 185000 }],
         location: { city: "surat", state: "gujarat", serviceableCities: ["surat", "mumbai"] },
@@ -303,15 +303,15 @@ function buildSeedAccounts(now) {
     },
     {
       key: "hidingDeals",
-      name: "Hiding Deals Creator",
+      name: "Priya Review Creator",
       email: "creator.hidingdeals@influencerbridge.dev",
       phone: "+919000000202",
       role: ROLES.INFLUENCER,
       profile: {
-        displayName: "Hiding Deals Creator",
-        bio: "Active creator with 0 self-logged deals but 3 completed-deal reviews.",
+        displayName: "Priya Review Creator",
+        bio: "Active food & lifestyle creator with 3 verified completed-deal reviews.",
         niches: ["food", "lifestyle"],
-        platforms: [{ name: "instagram", handle: "hiding_deals_creator", followers: 112000 }],
+        platforms: [{ name: "instagram", handle: "priya_review_creator", followers: 112000 }],
         location: { city: "ahmedabad", state: "gujarat", serviceableCities: ["ahmedabad", "surat"] },
         promotionModes: ["PHYSICAL_VISIT", "ONLINE"],
         startingPriceINR: 8000,
@@ -501,7 +501,7 @@ async function seedBackendTest() {
     { influencerId: profilesByKey.star._id, reviewerId: usersByKey.biz3._id, rating: 4, comment: "Good footfall driven from stories.", dealCompleted: true, monthKey, isVerifiedInteraction: true, status: "published" },
   ]);
 
-  // --- creator.hidingdeals: approachesCount=4, 0 deals, 3 completed-deal reviews (avg 4.67) -> underReportingDetected: true ---
+  // --- creator.hidingdeals: approachesCount=4, 3 completed-deal reviews (avg 4.67) ---
   await Review.insertMany([
     { influencerId: profilesByKey.hidingDeals._id, reviewerId: usersByKey.business._id, rating: 5, comment: "Completed deal smoothly!", dealCompleted: true, monthKey, isVerifiedInteraction: true, status: "published" },
     { influencerId: profilesByKey.hidingDeals._id, reviewerId: usersByKey.biz1._id, rating: 5, comment: "Loved the finished reel.", dealCompleted: true, monthKey, isVerifiedInteraction: true, status: "published" },

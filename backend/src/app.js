@@ -12,6 +12,7 @@ import { sanitizeNoSqlInput } from "./middlewares/sanitize.middleware.js";
 import { errorHandler, notFoundHandler } from "./middlewares/error.middleware.js";
 import apiRoutes from "./routes/index.js";
 import paymentRoutes from "./routes/payment.routes.js";
+import { subscriptionWebhookController } from "./controllers/subscription.controller.js";
 
 // Ensure local chat uploads directory exists on fresh cloud containers
 fs.mkdirSync(path.resolve("uploads/chat"), { recursive: true });
@@ -64,12 +65,17 @@ app.use(
   })
 );
 
-// CRITICAL: Raw body parser for Razorpay webhook MUST be mounted before express.json()
+// CRITICAL: Raw body parsers for Razorpay webhooks MUST be mounted before express.json()
 app.use(
   "/api/v1/payments/webhook",
   express.raw({ type: "application/json" })
 );
 app.use("/api/v1/payments", paymentRoutes);
+app.post(
+  "/api/v1/subscription/webhook/razorpay",
+  express.raw({ type: "application/json" }),
+  subscriptionWebhookController
+);
 
 app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());

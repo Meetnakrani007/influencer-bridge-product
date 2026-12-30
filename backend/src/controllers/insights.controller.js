@@ -6,7 +6,7 @@ export async function createDealLogController(req, res, next) {
     const deal = await insightsService.createDealLog(req.user.userId, req.body);
     return res.status(HTTP_STATUS.CREATED).json({
       success: true,
-      message: "Deal logged successfully.",
+      message: "Deal note saved.",
       data: { deal },
     });
   } catch (err) {
@@ -35,7 +35,7 @@ export async function updateDealLogController(req, res, next) {
     );
     return res.status(HTTP_STATUS.OK).json({
       success: true,
-      message: "Deal log updated.",
+      message: "Deal note updated.",
       data: { deal },
     });
   } catch (err) {
@@ -43,12 +43,20 @@ export async function updateDealLogController(req, res, next) {
   }
 }
 
-export async function deleteDealLogController(_req, res) {
-  return res.status(HTTP_STATUS.METHOD_NOT_ALLOWED).json({
-    success: false,
-    code: "DEAL_DELETE_DISABLED",
-    message: "Logged deals cannot be deleted once added. You can only edit them.",
-  });
+export async function deleteDealLogController(req, res, next) {
+  try {
+    const data = await insightsService.deleteDealLog(
+      req.user.userId,
+      req.params.dealId
+    );
+    return res.status(HTTP_STATUS.OK).json({
+      success: true,
+      message: "Deal note deleted.",
+      data,
+    });
+  } catch (err) {
+    return next(err);
+  }
 }
 
 export async function getInsightsSummaryController(req, res, next) {

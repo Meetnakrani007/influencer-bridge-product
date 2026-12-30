@@ -215,7 +215,7 @@ export default function AiSearchBar({
               className="shrink-0 bg-white"
             >
               <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-              {aiResult.matched ? "Exit AI Mode" : "Reset & Browse All Creators"}
+              {aiResult.matched ? "Exit AI Mode" : "Reset Filters"}
             </Button>
           </div>
         </div>

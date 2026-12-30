@@ -6,6 +6,7 @@ import {
   Clapperboard,
   MapPin,
   Radio,
+  Star,
   Timer,
 } from "lucide-react";
 import { PlatformIcon } from "@/components/common/PlatformIcon";
@@ -175,13 +176,24 @@ export default function CreatorCard({
           <PlatformHandlePill platform={primaryPlatform} />
         </div>
 
-        <div className="space-y-1">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-            Total Reach
-          </p>
-          <p className="font-heading text-3xl font-extrabold leading-none tracking-tight text-slate-900 tabular-nums sm:text-[34px] dark:text-cyan-50">
-            {formatFollowers(influencer?.maxFollowers)}
-          </p>
+        <div className="flex items-end justify-between gap-2">
+          <div className="space-y-1">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Total Reach
+            </p>
+            <p className="font-heading text-3xl font-extrabold leading-none tracking-tight text-slate-900 tabular-nums sm:text-[34px] dark:text-cyan-50">
+              {formatFollowers(influencer?.maxFollowers)}
+            </p>
+          </div>
+          {Number(influencer?.ratingStats?.count || 0) > 0 && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/12 px-2.5 py-1 text-xs font-semibold text-amber-500 tabular-nums dark:text-amber-300">
+              <Star className="h-3 w-3" fill="currentColor" />
+              {Number(influencer.ratingStats.average || 0).toFixed(1)}
+              <span className="text-[10px] opacity-75">
+                ({influencer.ratingStats.count})
+              </span>
+            </span>
+          )}
         </div>
       </div>
 

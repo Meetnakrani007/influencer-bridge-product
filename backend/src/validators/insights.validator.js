@@ -14,22 +14,28 @@ const deliverableTypeEnum = z.enum([
   "other",
 ]);
 
-const dealStatusEnum = z.enum(["completed", "cancelled"]);
+const dealStatusEnum = z.enum(["note", "completed", "cancelled"]);
+
+const optionalAmountSchema = z.preprocess(
+  (val) => {
+    if (val === "" || val === null || val === undefined) return 0;
+    return val;
+  },
+  z.coerce.number().finite().min(0, "dealAmount must be >= 0").default(0)
+);
 
 export const createDealLogSchema = z.object({
   body: z.object({
     brandOrClientName: z
       .string()
       .trim()
-      .min(1, "brandOrClientName is required")
+      .min(1, "Brand / Deal title is required")
       .max(120),
-    dealAmount: z.coerce
-      .number()
-      .finite()
-      .min(0, "dealAmount must be >= 0"),
-    deliverableType: deliverableTypeEnum.optional().default("reel"),
+    notes: z.string().trim().max(2000).optional().default(""),
+    dealAmount: optionalAmountSchema,
+    deliverableType: deliverableTypeEnum.optional().default("other"),
     completedAt: z.string().trim().optional(),
-    status: dealStatusEnum.optional().default("completed"),
+    status: dealStatusEnum.optional().default("note"),
   }),
 });
 
@@ -51,7 +57,11 @@ export const updateDealLogSchema = z.object({
   }),
   body: z.object({
     brandOrClientName: z.string().trim().min(1).max(120).optional(),
-    dealAmount: z.coerce.number().finite().min(0).optional(),
+    notes: z.string().trim().max(2000).optional(),
+    dealAmount: z.preprocess(
+      (val) => (val === "" || val === null ? 0 : val),
+      z.coerce.number().finite().min(0).optional()
+    ),
     deliverableType: deliverableTypeEnum.optional(),
     completedAt: z.string().trim().optional(),
     status: dealStatusEnum.optional(),

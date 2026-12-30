@@ -11,6 +11,61 @@ import { tokenStorage } from "@/services/api";
 
 const AuthContext = createContext(null);
 
+function mergeUserWithSubscription(rawData) {
+  const baseUser = rawData?.user || rawData;
+  if (!baseUser) return null;
+  const subFields =
+    baseUser.role === "INFLUENCER"
+      ? {
+          subscriptionStatus:
+            rawData?.subscriptionStatus ||
+            baseUser.subscriptionStatus ||
+            rawData?.profile?.subscriptionStatus ||
+            "pending_payment",
+          isVerified:
+            typeof rawData?.isVerified === "boolean"
+              ? rawData.isVerified
+              : typeof baseUser.isVerified === "boolean"
+              ? baseUser.isVerified
+              : Boolean(rawData?.profile?.isVerified),
+          subscriptionExpiresAt:
+            rawData?.subscriptionExpiresAt ||
+            baseUser.subscriptionExpiresAt ||
+            rawData?.profile?.subscriptionExpiresAt ||
+            null,
+          nextPayableAmount:
+            rawData?.nextPayableAmount ?? baseUser.nextPayableAmount ?? 999,
+          wasCustomPrice:
+            rawData?.wasCustomPrice ?? baseUser.wasCustomPrice ?? false,
+          defaultMonthlyPrice:
+            rawData?.defaultMonthlyPrice ?? baseUser.defaultMonthlyPrice ?? 999,
+          influencerProfileId:
+            rawData?.profile?._id || baseUser.influencerProfileId || null,
+        }
+      : {};
+  return { ...baseUser, ...subFields };
+}
+
+export function isInfluencerSubscriptionLocked(user) {
+  if (!user || user.role !== "INFLUENCER") return false;
+  return (
+    user.subscriptionStatus === "expired" ||
+    user.subscriptionStatus === "pending_payment" ||
+    user.isVerified === false
+  );
+}
+
+export function getHomePathForUser(user) {
+  if (!user) return "/";
+  if (user.role === "ADMIN") return "/admin";
+  if (user.role === "INFLUENCER") {
+    return isInfluencerSubscriptionLocked(user)
+      ? "/subscription/activate"
+      : "/insights";
+  }
+  return "/explore";
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(Boolean(tokenStorage.getAccessToken()));
@@ -25,10 +80,8 @@ export function AuthProvider({ children }) {
 
     try {
       const data = await authService.me();
-      setUser(data?.user || null);
+      setUser(mergeUserWithSubscription(data));
     } catch (err) {
-      // Only clear tokens when refresh explicitly returned 401 (handled by api.js)
-      // NEVER wipe session on 429, 500, 502, 503, or temporary network timeout!
       const status = err?.response?.status;
       if (status === 401) {
         tokenStorage.clear();
@@ -47,9 +100,47 @@ export function AuthProvider({ children }) {
     function handleAuthExpired() {
       setUser(null);
     }
+    function handleSubExpired(e) {
+      const detail = e?.detail || {};
+      setUser((prev) =>
+        prev && prev.role === "INFLUENCER"
+          ? {
+              ...prev,
+              subscriptionStatus: "expired",
+              isVerified: false,
+              nextPayableAmount:
+                detail.payableAmount ?? prev.nextPayableAmount ?? 999,
+            }
+          : prev
+      );
+      if (!window.location.pathname.startsWith("/subscription")) {
+        window.location.assign("/subscription/activate");
+      }
+    }
+    function handleEmailNotVerified() {
+      if (
+        !window.location.pathname.startsWith("/verify-email") &&
+        !window.location.pathname.startsWith("/login")
+      ) {
+        const emailParam = user?.email
+          ? `?email=${encodeURIComponent(user.email)}`
+          : "";
+        window.location.assign(`/verify-email-sent${emailParam}`);
+      }
+    }
+
     window.addEventListener("ib:auth-expired", handleAuthExpired);
-    return () => window.removeEventListener("ib:auth-expired", handleAuthExpired);
-  }, []);
+    window.addEventListener("ib:subscription-expired", handleSubExpired);
+    window.addEventListener("ib:email-not-verified", handleEmailNotVerified);
+    return () => {
+      window.removeEventListener("ib:auth-expired", handleAuthExpired);
+      window.removeEventListener("ib:subscription-expired", handleSubExpired);
+      window.removeEventListener(
+        "ib:email-not-verified",
+        handleEmailNotVerified
+      );
+    };
+  }, [user?.email]);
 
   const login = useCallback(async (credentials) => {
     const data = await authService.login(credentials);
@@ -60,29 +151,60 @@ export function AuthProvider({ children }) {
       accessToken: data.accessToken,
       refreshToken: data.refreshToken,
     });
-    setUser(data.user);
-    return { requires2FA: false, user: data.user };
+    let hydrated = mergeUserWithSubscription(data);
+    try {
+      const meData = await authService.me();
+      hydrated = mergeUserWithSubscription(meData);
+    } catch {
+      // Fall back to login payload
+    }
+    setUser(hydrated);
+    return { requires2FA: false, user: hydrated };
   }, []);
 
   const registerUser = useCallback(async (payload) => {
-    const data = await authService.registerBusiness(payload);
+    const data = await authService.register(payload);
+    return data;
+  }, []);
+
+  const googleLogin = useCallback(async ({ idToken, role = "business" }) => {
+    const data = await authService.googleAuth({ idToken, role });
+    if (data?.requiresEmailVerification) {
+      return data;
+    }
     tokenStorage.setTokens({
       accessToken: data.accessToken,
       refreshToken: data.refreshToken,
     });
-    setUser(data.user);
-    return data.user;
+    let hydrated = mergeUserWithSubscription(data);
+    try {
+      const meData = await authService.me();
+      hydrated = mergeUserWithSubscription(meData);
+    } catch {
+      // Fall back to auth payload
+    }
+    setUser(hydrated);
+    return { requiresEmailVerification: false, user: hydrated };
   }, []);
 
-  const setSession = useCallback(({ user: nextUser, accessToken, refreshToken }) => {
-    if (accessToken || refreshToken) {
-      tokenStorage.setTokens({ accessToken, refreshToken });
-    }
-    setUser(nextUser || null);
-  }, []);
+  const setSession = useCallback(
+    ({ user: nextUser, accessToken, refreshToken, profile, ...rest }) => {
+      if (accessToken || refreshToken) {
+        tokenStorage.setTokens({ accessToken, refreshToken });
+      }
+      setUser(
+        nextUser
+          ? mergeUserWithSubscription({ user: nextUser, profile, ...rest })
+          : null
+      );
+    },
+    []
+  );
 
   const setUserData = useCallback((nextUser) => {
-    setUser(nextUser || null);
+    setUser((prev) =>
+      nextUser ? mergeUserWithSubscription({ user: { ...prev, ...nextUser } }) : null
+    );
   }, []);
 
   const logout = useCallback(async () => {
@@ -100,15 +222,27 @@ export function AuthProvider({ children }) {
     () => ({
       user,
       isAuthenticated: Boolean(user),
+      isSubscriptionLocked: isInfluencerSubscriptionLocked(user),
       loading,
       login,
+      googleLogin,
       registerUser,
       setSession,
       setUserData,
       logout,
       refreshUser: hydrateUser,
     }),
-    [user, loading, login, registerUser, setSession, setUserData, logout, hydrateUser]
+    [
+      user,
+      loading,
+      login,
+      googleLogin,
+      registerUser,
+      setSession,
+      setUserData,
+      logout,
+      hydrateUser,
+    ]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

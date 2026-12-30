@@ -110,6 +110,7 @@ export async function requireActiveInfluencerSubscription(req, res, next) {
           m.syncCreatorPublicChunk(profile._id),
           m.syncInfluencerPrivateChunks(profile._id),
         ]);
+        m.scheduleAdminVectorRefresh({ influencerId: profile._id });
       })
       .catch(() => {});
 

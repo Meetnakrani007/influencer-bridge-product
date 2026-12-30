@@ -1,13 +1,28 @@
 import api from "./api";
 
 export const authService = {
-  async sendRegisterOtp(email) {
-    const { data } = await api.post("/auth/register/send-otp", { email });
+  async register(payload) {
+    const { data } = await api.post("/auth/register", payload);
     return data.data;
   },
 
-  async verifyRegisterOtp({ email, otp }) {
-    const { data } = await api.post("/auth/register/verify-otp", { email, otp });
+  async verifyEmailGet(token) {
+    const { data } = await api.get("/auth/verify-email", { params: { token } });
+    return data.data;
+  },
+
+  async verifyEmailPost(token) {
+    const { data } = await api.post("/auth/verify-email", { token });
+    return data.data;
+  },
+
+  async resendVerification(email) {
+    const { data } = await api.post("/auth/resend-verification", { email });
+    return data.data;
+  },
+
+  async googleAuth(payload) {
+    const { data } = await api.post("/auth/google", payload);
     return data.data;
   },
 

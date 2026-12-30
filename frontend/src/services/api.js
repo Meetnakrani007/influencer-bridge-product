@@ -77,13 +77,44 @@ api.interceptors.response.use(
     const isAuthRoute =
       requestUrl.includes("/auth/login") ||
       requestUrl.includes("/auth/refresh") ||
+      requestUrl.includes("/auth/register") ||
+      requestUrl.includes("/auth/google") ||
+      requestUrl.includes("/auth/verify-email") ||
+      requestUrl.includes("/auth/resend-verification") ||
       requestUrl.includes("/auth/business/register") ||
-      requestUrl.includes("/auth/register/") ||
       requestUrl.includes("/auth/forgot-password") ||
       requestUrl.includes("/auth/reset-password") ||
       requestUrl.includes("/auth/2fa/recover") ||
       requestUrl.includes("/auth/change-password") ||
       requestUrl.includes("/auth/2fa/disable");
+
+    if (
+      status === 403 &&
+      errorCode === "EMAIL_NOT_VERIFIED" &&
+      !requestUrl.includes("/auth/login")
+    ) {
+      window.dispatchEvent(
+        new CustomEvent("ib:email-not-verified", {
+          detail: {
+            message: error.response?.data?.message,
+          },
+        })
+      );
+      return Promise.reject(error);
+    }
+
+    if (
+      status === 403 &&
+      errorCode === "SUBSCRIPTION_EXPIRED" &&
+      !requestUrl.includes("/subscription/")
+    ) {
+      window.dispatchEvent(
+        new CustomEvent("ib:subscription-expired", {
+          detail: error.response?.data?.data || {},
+        })
+      );
+      return Promise.reject(error);
+    }
 
     // Trigger live ban popup immediately if server reports ACCOUNT_BANNED on an active session
     if (status === 403 && errorCode === "ACCOUNT_BANNED" && !isAuthRoute) {

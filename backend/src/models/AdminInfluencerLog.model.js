@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 
-// STRICTLY HIDDEN ADMIN-ONLY MODEL — Never return fields from this collection to influencers or public users
+// STRICTLY HIDDEN ADMIN-ONLY MODEL — Metrics derived 100% from approaches & published user reviews
 const adminInfluencerLogSchema = new mongoose.Schema(
   {
     influencerId: {
@@ -18,22 +18,17 @@ const adminInfluencerLogSchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
-    selfLoggedDealsCount: {
-      type: Number,
-      default: 0,
-      min: 0,
-    },
-    selfLoggedDealValue: {
-      type: Number,
-      default: 0,
-      min: 0,
-    },
     reviewsCount: {
       type: Number,
       default: 0,
       min: 0,
     },
     completedDealReviewsCount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    reviewDealsCount: {
       type: Number,
       default: 0,
       min: 0,
@@ -60,15 +55,6 @@ const adminInfluencerLogSchema = new mongoose.Schema(
       default: 0,
       min: 0,
       max: 100,
-    },
-    underReportingDetected: {
-      type: Boolean,
-      default: false,
-    },
-    underReportingGap: {
-      type: Number,
-      default: 0,
-      min: 0,
     },
     priceReviewSuggested: {
       type: Boolean,
@@ -97,7 +83,6 @@ adminInfluencerLogSchema.index({ monthKey: 1, successScore: -1 });
 adminInfluencerLogSchema.index({
   monthKey: 1,
   priceReviewSuggested: 1,
-  underReportingDetected: 1,
 });
 
 const AdminInfluencerLog = mongoose.model(

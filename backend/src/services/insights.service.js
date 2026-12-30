@@ -1,12 +1,12 @@
 import mongoose from "mongoose";
 import { HTTP_STATUS } from "../constants/httpStatus.js";
 import AdminInfluencerLog from "../models/AdminInfluencerLog.model.js";
+import CollaborationRequest from "../models/CollaborationRequest.model.js";
 import DealLog from "../models/DealLog.model.js";
 import InfluencerProfile from "../models/InfluencerProfile.model.js";
 import Review from "../models/Review.model.js";
 import { AppError } from "../utils/AppError.js";
 import { getLastNMonthKeys, toMonthKey } from "../utils/monthKey.js";
-import { syncMonthlyAdminLog } from "./adminLog.service.js";
 
 async function getInfluencerForUser(userId) {
   const profile = await InfluencerProfile.findOne({ userId })
@@ -18,30 +18,35 @@ async function getInfluencerForUser(userId) {
   return profile;
 }
 
+/**
+ * Private creator manual deal/note creation.
+ * NEVER triggers syncMonthlyAdminLog — completely decoupled from Admin analytics.
+ */
 export async function createDealLog(userId, payload) {
   const profile = await getInfluencerForUser(userId);
   const completedAt = payload.completedAt
     ? new Date(payload.completedAt)
     : new Date();
   if (Number.isNaN(completedAt.getTime())) {
-    throw new AppError(HTTP_STATUS.BAD_REQUEST, "Invalid completedAt date");
+    throw new AppError(HTTP_STATUS.BAD_REQUEST, "Invalid date");
   }
 
   const monthKey = toMonthKey(completedAt);
   const deal = await DealLog.create({
     influencerId: profile._id,
     brandOrClientName: payload.brandOrClientName,
-    dealAmount: Number(payload.dealAmount),
-    deliverableType: payload.deliverableType || "reel",
+    notes: payload.notes || "",
+    dealAmount: Number(payload.dealAmount || 0),
+    deliverableType: payload.deliverableType || "other",
     completedAt,
     monthKey,
-    status: payload.status || "completed",
+    status: payload.status || "note",
   });
 
-  await syncMonthlyAdminLog(profile._id, monthKey);
   import("./vectorStore.service.js")
     .then((m) => m.syncInfluencerPrivateChunks(profile._id, monthKey))
     .catch(() => {});
+
   return deal.toObject();
 }
 
@@ -80,7 +85,7 @@ export async function updateDealLog(userId, dealId, payload) {
   const profile = await getInfluencerForUser(userId);
   const deal = await DealLog.findOne({ _id: dealId, influencerId: profile._id });
   if (!deal) {
-    throw new AppError(HTTP_STATUS.NOT_FOUND, "Deal log not found");
+    throw new AppError(HTTP_STATUS.NOT_FOUND, "Deal note not found");
   }
 
   const oldMonthKey = deal.monthKey;
@@ -88,8 +93,11 @@ export async function updateDealLog(userId, dealId, payload) {
   if (payload.brandOrClientName !== undefined) {
     deal.brandOrClientName = payload.brandOrClientName;
   }
+  if (payload.notes !== undefined) {
+    deal.notes = payload.notes;
+  }
   if (payload.dealAmount !== undefined) {
-    deal.dealAmount = Number(payload.dealAmount);
+    deal.dealAmount = Number(payload.dealAmount || 0);
   }
   if (payload.deliverableType !== undefined) {
     deal.deliverableType = payload.deliverableType;
@@ -100,7 +108,7 @@ export async function updateDealLog(userId, dealId, payload) {
   if (payload.completedAt !== undefined) {
     const parsedDate = new Date(payload.completedAt);
     if (Number.isNaN(parsedDate.getTime())) {
-      throw new AppError(HTTP_STATUS.BAD_REQUEST, "Invalid completedAt date");
+      throw new AppError(HTTP_STATUS.BAD_REQUEST, "Invalid date");
     }
     deal.completedAt = parsedDate;
     deal.monthKey = toMonthKey(parsedDate);
@@ -110,7 +118,6 @@ export async function updateDealLog(userId, dealId, payload) {
 
   const monthsToSync = new Set([oldMonthKey, deal.monthKey]);
   for (const mk of monthsToSync) {
-    await syncMonthlyAdminLog(profile._id, mk);
     import("./vectorStore.service.js")
       .then((m) => m.syncInfluencerPrivateChunks(profile._id, mk))
       .catch(() => {});
@@ -119,9 +126,27 @@ export async function updateDealLog(userId, dealId, payload) {
   return deal.toObject();
 }
 
+export async function deleteDealLog(userId, dealId) {
+  const profile = await getInfluencerForUser(userId);
+  const deleted = await DealLog.findOneAndDelete({
+    _id: dealId,
+    influencerId: profile._id,
+  }).lean();
+
+  if (!deleted) {
+    throw new AppError(HTTP_STATUS.NOT_FOUND, "Deal note not found");
+  }
+
+  import("./vectorStore.service.js")
+    .then((m) => m.syncInfluencerPrivateChunks(profile._id, deleted.monthKey))
+    .catch(() => {});
+
+  return { deletedId: String(deleted._id) };
+}
+
 /**
- * STRICT PRIVACY: Returns creator-facing totals only (no recentApproaches, no who-chatted data,
- * and NEVER any hidden AdminInfluencerLog scoring/pricing/under-reporting fields).
+ * STRICT PRIVACY: Returns creator-facing totals only (personal notes count, inbound
+ * approaches count, and public reviews). Never exposes hidden Admin scoring/pricing.
  */
 export async function getInsightsSummary(userId, month = toMonthKey()) {
   const profile = await getInfluencerForUser(userId);
@@ -135,6 +160,7 @@ export async function getInsightsSummary(userId, month = toMonthKey()) {
     allTimeDealAgg,
     allTimeReviewAgg,
     trendDealsAgg,
+    recentRequests,
   ] = await Promise.all([
     AdminInfluencerLog.find({ influencerId: infObjId })
       .select("monthKey approachesCount -_id")
@@ -144,13 +170,12 @@ export async function getInsightsSummary(userId, month = toMonthKey()) {
         $match: {
           influencerId: infObjId,
           monthKey: safeMonth,
-          status: "completed",
         },
       },
       {
         $group: {
           _id: null,
-          dealsDoneCount: { $sum: 1 },
+          notesCount: { $sum: 1 },
           totalDealValue: { $sum: "$dealAmount" },
         },
       },
@@ -159,13 +184,12 @@ export async function getInsightsSummary(userId, month = toMonthKey()) {
       {
         $match: {
           influencerId: infObjId,
-          status: "completed",
         },
       },
       {
         $group: {
           _id: null,
-          dealsDoneCount: { $sum: 1 },
+          notesCount: { $sum: 1 },
           totalDealValue: { $sum: "$dealAmount" },
         },
       },
@@ -190,17 +214,22 @@ export async function getInsightsSummary(userId, month = toMonthKey()) {
         $match: {
           influencerId: infObjId,
           monthKey: { $in: trendMonths },
-          status: "completed",
         },
       },
       {
         $group: {
           _id: "$monthKey",
-          dealsDoneCount: { $sum: 1 },
+          notesCount: { $sum: 1 },
           totalDealValue: { $sum: "$dealAmount" },
         },
       },
     ]),
+    CollaborationRequest.find({ influencerId: infObjId })
+      .populate("userId", "name")
+      .sort({ createdAt: -1 })
+      .limit(8)
+      .select("userId campaignTitle conversationId status createdAt")
+      .lean(),
   ]);
 
   const approachMap = new Map(
@@ -217,7 +246,8 @@ export async function getInsightsSummary(userId, month = toMonthKey()) {
     return {
       monthKey: mk,
       approachesCount: approachMap.get(mk) || 0,
-      dealsDoneCount: dealRow?.dealsDoneCount || 0,
+      notesCount: dealRow?.notesCount || 0,
+      dealsDoneCount: dealRow?.notesCount || 0,
       totalDealValue: Number((dealRow?.totalDealValue || 0).toFixed(2)),
     };
   });
@@ -228,18 +258,30 @@ export async function getInsightsSummary(userId, month = toMonthKey()) {
       ? Number((allTimeReviewAgg[0]?.avgRating || 0).toFixed(2))
       : 0;
 
+  const recentApproaches = (recentRequests || []).map((req) => ({
+    _id: String(req._id),
+    brandName: req.userId?.name || "Business User",
+    campaignTitle: req.campaignTitle || "",
+    source: req.conversationId ? "Chat Request" : "Campaign Brief",
+    status: req.status || "REQUESTED",
+    createdAt: req.createdAt,
+  }));
+
   return {
+    influencerId: String(profile._id),
     monthKey: safeMonth,
     currentMonth: {
       approachesCount: approachMap.get(safeMonth) || 0,
-      dealsDoneCount: currentMonthDealAgg[0]?.dealsDoneCount || 0,
+      notesCount: currentMonthDealAgg[0]?.notesCount || 0,
+      dealsDoneCount: currentMonthDealAgg[0]?.notesCount || 0,
       totalDealValue: Number(
         (currentMonthDealAgg[0]?.totalDealValue || 0).toFixed(2)
       ),
     },
     allTime: {
       approachesCount: allTimeApproaches,
-      dealsDoneCount: allTimeDealAgg[0]?.dealsDoneCount || 0,
+      notesCount: allTimeDealAgg[0]?.notesCount || 0,
+      dealsDoneCount: allTimeDealAgg[0]?.notesCount || 0,
       totalDealValue: Number(
         (allTimeDealAgg[0]?.totalDealValue || 0).toFixed(2)
       ),
@@ -247,5 +289,6 @@ export async function getInsightsSummary(userId, month = toMonthKey()) {
       totalReviews,
     },
     monthlyTrend,
+    recentApproaches,
   };
 }

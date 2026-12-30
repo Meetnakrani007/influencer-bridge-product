@@ -11,6 +11,7 @@ import {
 } from "../workers/embedding.worker.js";
 import { retrieveMatchingInfluencers } from "../retrieval/vectorRetriever.js";
 import { getResponseAdapter } from "../adapters/index.js";
+import { synthesizeRoleScopedResponse } from "../adapters/roleSynthesizer.adapter.js";
 import {
   evaluateIntentGuard,
   evaluatePreTranslationGuard,
@@ -110,6 +111,50 @@ export async function getEmbeddingStats(_req, res, next) {
       },
     });
   } catch (err) {
+    return next(err);
+  }
+}
+
+const ragSynthesizeSchema = z.object({
+  query: z.string().trim().min(1, "Query is required").max(600),
+  role: z.enum(["admin", "influencer", "business", "user"]).default("business"),
+  history: z
+    .array(
+      z.object({
+        role: z.enum(["user", "assistant"]),
+        content: z.string().max(2000),
+      })
+    )
+    .max(12)
+    .optional()
+    .default([]),
+  systemInstruction: z.string().max(2000).optional().default(""),
+  contextData: z.record(z.any()).optional().default({}),
+  contextChunks: z.array(z.any()).optional().default([]),
+});
+
+export async function ragSynthesize(req, res, next) {
+  try {
+    const parsed = ragSynthesizeSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        success: false,
+        message: "Validation failed",
+        errors: parsed.error.flatten().fieldErrors,
+      });
+    }
+
+    const result = await synthesizeRoleScopedResponse(parsed.data);
+    console.log(
+      `[AI Synthesize] role=${parsed.data.role} provider=${result.provider} matched=${result.matchedCount} latency=${result.latencyMs}ms`
+    );
+
+    return res.status(200).json({
+      success: true,
+      data: result,
+    });
+  } catch (err) {
+    console.error("[AI Synthesize] Error:", err.message);
     return next(err);
   }
 }

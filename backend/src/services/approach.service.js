@@ -56,7 +56,13 @@ export async function recordApproach({
   }
 
   import("./vectorStore.service.js")
-    .then((m) => m.syncInfluencerPrivateChunks(profile._id, safeMonth))
+    .then((m) => {
+      m.syncInfluencerPrivateChunks(profile._id, safeMonth).catch(() => {});
+      m.scheduleAdminVectorRefresh({
+        influencerId: profile._id,
+        monthKey: safeMonth,
+      });
+    })
     .catch(() => {});
 
   return {
